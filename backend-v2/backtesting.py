@@ -184,6 +184,12 @@ def run_backtest(
         "initial_investment": investment,
         "final_value": final_value,
         "profit_loss": final_value - investment,
+        "attribution": {t: {
+            "initial": float(invested_amounts[t]),
+            "ending": float(stock_values.iloc[-1][t]),
+            "gain": float(stock_values.iloc[-1][t] - invested_amounts[t]),
+            "contribution": float((stock_values.iloc[-1][t] - invested_amounts[t]) / investment)
+        } for t in selected},
         "total_return": total_return,
         "daily_volatility": daily_volatility,
         "annual_volatility": annual_volatility,
