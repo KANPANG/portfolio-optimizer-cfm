@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: portfolio-lab
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: false

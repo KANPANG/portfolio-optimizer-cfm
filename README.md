@@ -1,2 +1,76 @@
-# portfolio-optimizer-cfm
-An interactive portfolio optimization web application built with Python, exploring risk management, asset allocation, and data-driven investment strategies.
+# Portfolio Lab
+
+A portfolio simulator for Canadian-dollar investors. Explore how three allocation strategies perform on the same candidate stocks, then trace the difference to individual holdings.
+
+## Project origin
+
+Portfolio Lab grew out of a team robo-advising assignment in CFM 101 at the University of Waterloo. The original team developed the course project together. Chloe Pang continued the work in this separate repository, adding an interactive dashboard, historical backtesting, stock-level performance attribution, Monte Carlo simulation and stress testing.
+
+## Try it locally
+
+Use Python 3.12 and run these commands from the folder containing this README.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python launch.py
+```
+
+On Windows, use `py -3.12 -m venv .venv` and replace `.venv/bin/python` with `.venv\Scripts\python.exe`. The launcher opens an available loopback port. To skip opening a browser, pass `--no-browser`. Stop with Ctrl+C.
+
+Choose the $10,000 example for a walkthrough using simulated prices. For historical analysis, enter the simulator, select up to 30 candidates and click **Run analysis**. Check the training and test dates first. **Compare all strategies** runs all three optimizations. Select a strategy to inspect the holdings.
+
+## What to explore
+
+- Browse the industry heatmap or search for an additional US or Canadian listing. The map uses unadjusted closing prices and may be delayed.
+- Compare minimum volatility, maximum Sharpe and maximum estimated return with per-stock, sector and holding-count limits.
+- Compare the resulting buy-and-hold portfolio against an equal split and Canadian-listed ETF proxies for US and Canadian equities. Inspect stock-level gain differences and purchase fees.
+- Inspect volatility, drawdown, Sharpe, downside risk, correlations and the estimated efficient frontier.
+- Set a horizon and target for 10,000 bootstrap paths. Apply sector shocks or replay the 2008, 2020 or 2022 windows. Export the eight-page PDF for the selected strategy.
+
+## How the calculation works
+
+The screening step checks data availability, liquidity and currency. Prices are adjusted for corporate actions and USD series are converted to CAD. The optimizer estimates annual arithmetic returns and covariance from daily training observations using 252 trading days per year. It selects a subset and solves for constrained weights. Subset selection can miss the global optimum.
+
+The backtest buys fractional positions at the first shared close after deducting initial trade fees. It holds through the last shared close without rebalancing. End dates are excluded. No taxes, spreads, slippage or exit charges are included. Strategy objectives describe the training period. Out-of-sample rankings may differ.
+
+The simulation resamples daily portfolio returns independently with replacement, 21 draws per month. A short window may omit severe market regimes. Stress tests apply changes to the initial allocation after fees. Historical replay compares two closes using later-selected positions. Missing prices suppress portfolio totals. Current sectors and the candidate list can introduce survivorship bias. All scenarios are educational.
+
+## Architecture
+
+- `launch.py` starts a desktop instance. `backend/server.py` serves the API and static files from one FastAPI process.
+- `backend/main.py` validates analysis parameters. The separate screening, market data, optimization, backtesting, benchmarking, risk and stress modules implement the model.
+- `web/` contains the HTML, styles, local artwork, Cormorant font and JavaScript. The scripts load in order and share browser globals. No frontend build is required.
+- `/api/docs` documents the mounted analytics API. `/health` reports the storage mode. Market access is separate from the health check.
+
+### Saved portfolios
+
+Desktop mode reuses `~/.portfolio-lab/portfolios.sqlite3`. Hosted mode disables the shared SQLite route and saves settings in the visitor's browser under the site's origin. Requests for validation and analysis still reach the server. Anyone sharing that browser profile can see saved settings. Export JSON before clearing site data. Loading restores inputs and requires a new analysis. Simulation settings and stress results are session data.
+
+## Tests
+
+```sh
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python tests/check_api.py
+.venv/bin/python tests/check_server.py
+.venv/bin/python -m playwright install chromium
+.venv/bin/python tests/check_browser.py
+```
+
+The API tests use deterministic synthetic prices. The browser test runs the hosted app on loopback, verifies browser isolation, changes simulation and stress settings, reads the exported PDF and checks mobile width. CI runs these checks on pushes and pull requests.
+
+## Hosting
+
+Use the hosted entry point from this directory for a local rehearsal.
+
+```sh
+.venv/bin/python -m uvicorn server:app --app-dir backend --port 8000
+```
+
+Open http://127.0.0.1:8000/ and confirm that /health reports browser storage. The Dockerfile uses this entry point and reads PORT. For Docker, run `docker build -t portfolio-lab .` and `docker run --rm -p 127.0.0.1:8000:8000 portfolio-lab`.
+
+For Render, place this folder's contents at the repository root. Connect the repository as a Blueprint using render.yaml. Review the plan, costs and access settings before creating resources. Smoke-test the example and verify data access separately. Keep the desktop launcher private.
+
+### Before public release
+
+Historical and search requests depend on Yahoo Finance via yfinance. Requests may be blocked, delayed or rate limited. Confirm data redistribution rights and provider terms before public hosting. Configure request limits, monitoring and access controls appropriate to your host. There is no account system or trading integration. The font license is in web/assets/OFL.txt.
