@@ -628,7 +628,7 @@ function screened(a){return '<h3>'+a.filter(x=>x.eligible).length+' of '+a.lengt
 let result,source;
 function reportButton(runs,demo,focus){
  const box=document.createElement('div');box.className='printTools';
- box.innerHTML='<button type="button">Download report ↓</button><small>6 pages · PDF</small>';
+ box.innerHTML='<button type="button">Download report ↓</button><small>8 pages · PDF</small>';
  const b=box.firstChild;
  if(runs.length>1){
  const m=document.createElement('select');m.setAttribute('aria-label','Featured strategy in report');
@@ -637,9 +637,9 @@ function reportButton(runs,demo,focus){
  }
  $('report').querySelector('h3').after(box);
  b.onclick=()=>{try{
- const blob=printLab(runs,demo,focus),a=document.createElement('a');
+ box.lastChild.textContent='8 pages · PDF';const blob=printLab(runs,demo,focus),a=document.createElement('a');
  a.href=URL.createObjectURL(blob);a.download='Portfolio-Lab-'+(demo?'Example-':'')+runs[focus].parameters.strategy+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
- }catch(e){console.error(e);box.lastChild.textContent='Report unavailable. Run a fresh analysis.'}}
+ }catch(e){console.error(e);box.lastChild.textContent=e.message;alert('PDF: '+e.message)}}
 }
 function printLab(runs,demo,focus){
  const r=runs[focus],b=r.backtest,p=r.parameters,m=r.benchmark,risk=r.risk,vals=b.portfolio_values,name=labels[p.strategy],period=v=>v[0].date+'  /  '+v.at(-1).date,dates=period(vals);
@@ -670,7 +670,7 @@ function printLab(runs,demo,focus){
   txt(86,43,'PORTFOLIO LAB',14,fg);txt(551,42,kind+'   /   CAD',9,fg,2,true);
   rect(44,60,507,.7,edge);txt(44,110,title,34,fg);txt(44,134,sub,12,cover?gold:muted,3);
   rect(44,783,507,.7,edge);txt(44,805,'Chloe Pang    /    '+date+'    /    '+name,10,fg,2);
-  txt(551,805,'0'+(pages.length+1)+'   /   06',10,fg,2,true)
+  txt(551,805,'0'+(pages.length+1)+'   /   08',10,fg,2,true)
  }
  function row(y,arr,head=false,ht=24){
   let step=342/(arr.length-1);
@@ -759,8 +759,72 @@ function printLab(runs,demo,focus){
  para(561,'Training ran from '+p.train_start+' to '+p.train_end+' (end excluded). The model used '+p.min_holdings+' to '+p.max_holdings+' holdings, '+pct(p.min_weight)+' to '+pct(p.max_weight)+' per position and a '+pct(p.max_sector_weight)+' sector cap. Each initial purchase cost '+money(p.fee_per_trade)+'.',ink,12);
  para(618,'The model scores stocks before optimizing weights. This can miss a global optimum. The test allows fractional holdings with no rebalancing, exit fees, slippage or taxes. '+(demo?'All prices and optimization groups in this example are simulated.':'Adjusted prices from Yahoo Finance are expressed in CAD. Current classifications and a preset universe can bias historical results.'),ink,12);
  para(717,'Educational simulation only. Past results do not predict future returns. This report does not provide investment advice.',wine,13);
+ {
+ const prefs=inputsFor(b),base=p.investment-b.transaction_cost;
+ const mc=prefs.mc||{seed:23719,years:5,target:(p.investment*1.5).toFixed(2),valid:true};
+ if(!mc.valid)throw Error('Enter a valid CAD target under Simulation.');
+ if(prefs.test?.error)throw Error(prefs.test.error);
+ const years=mc.years,goal=+mc.target;
+ page('Monte Carlo simulation',name+'   /   '+years+'-year horizon   /   10,000 paths   /   '+(prefs.mc?'Current settings':'Default settings'));
+ function trio(y,items){items.forEach(([k,v,c],i)=>{tiny(44+173*i,y,k);txt(44+173*i,y+28,v,21,c||ink,1,false,160)})}
+ const ratios=vals.slice(1).map((x,i)=>x.value/vals[i].value);
+ if(!ratios.length||ratios.some(x=>!(x>0&&Number.isFinite(x))))para(210,'Insufficient daily returns to run this simulation.');
+ else{
+ const iter=monthlyPaths(ratios,base,10000,12*years,mc.seed);
+ let step;do{step=iter.next()}while(!step.done);
+ const {rows,end}=step.value,last=rows.at(-1),hits=end.filter(x=>x>=goal).length,losses=end.filter(x=>x<p.investment).length;
+ trio(176,[['MEDIAN ENDING VALUE',money(last[2])],['LOSS FREQUENCY',pct(losses/10000),wine],['AT OR ABOVE TARGET',pct(hits/10000),teal]]);
+ const high=Math.max(p.investment,...rows.map(x=>x[4])),low=Math.min(p.investment,...rows.map(x=>x[0])),span=Math.max(high-low,p.investment*.02);
+ const Y=v=>270+183*(high-v)/span,points=k=>rows.map((x,i)=>[108+443*i/(rows.length-1),Y(x[k])]);
+ function shade(u,v,c){draw(colors(c)+' rg '+points(u).concat(points(v).reverse()).map(([x,y],i)=>x.toFixed(2)+' '+(842-y).toFixed(2)+(i?' l':' m')).join(' ')+' h f')}
+ shade(0,4,'f0e2cc');shade(1,3,'dfba86');
+ for(let i=0;i<5;i++){let y=270+183*i/4;rect(108,y,443,.4,rule);txt(101,y+3,cash(high-span*i/4),9,muted,2,true,57)}
+ const inside=Y(goal)>=270&&Y(goal)<=453;
+ [['Middle 90%','f0e2cc'],['Middle 50%','dfba86'],['Median',ink],['Capital',wine],...(inside?[['Target',blue]]:[])].forEach(([k,c],i)=>{rect(44+104*i,232,12,7,c);txt(61+104*i,239,k,10,ink,2)});
+ draw('[4 3] 0 d');for(const [v,c] of [[p.investment,wine],...(inside?[[goal,blue]]:[])])line([[108,Y(v)],[551,Y(v)]],c,1.1);
+ draw('[] 0 d');line(points(2),ink,2);
+ txt(108,471,'Start',9,muted,2);txt(329,471,'Month '+years*6,9,muted,2,true);txt(551,471,'Year '+years,9,muted,2,true);
+ row(512,['Ending values','5th percentile','Median','95th percentile'],true);
+ row(539,['Year '+years,money(last[0]),money(last[2]),money(last[4])]);
+ para(579,hits.toLocaleString('en-CA')+' of 10,000 paths finished at or above '+money(goal)+'. '+losses.toLocaleString('en-CA')+' ended below the original '+money(p.investment)+'.'+(inside?'':' The target falls outside the chart scale.'),ink,13);
+ h(641,'How to read the bands');
+ para(665,'Each path starts at '+money(base)+' after fees. We draw from '+ratios.length+' test returns with replacement, using 252 draws per year. Shading shows the middle 50% and 90% of values each month. Seed '+mc.seed+'.',muted,12);
+ para(735,'These scenarios assume independent days. They may miss long downturns and unfamiliar events. The frequencies describe this simulation only.',wine,11)
+ }
+ const positions=Object.entries(b.attribution).map(([ticker,x])=>({ticker,initial:x.initial,group:sector(ticker)}));
+ const replay=prefs.history&&prefs.test;
+ const caption=prefs.test?.caption.replaceAll('·',' / ')||'Default hypothetical sector shocks   /   CAD';
+ page('Stress test',caption+'   /   '+name);
+ const groups=new Map(),missing=[];
+ for(const x of positions){
+ const change=prefs.test?prefs.test.changes[x.ticker]:initialShock(x.group)/100;
+ if(!Number.isFinite(change)){missing.push(x);continue}
+ const q=groups.get(x.group)||{amount:0,gain:0};
+ q.amount+=x.initial;q.gain+=x.initial*change;groups.set(x.group,q)
+ }
+ if(missing.length){
+ const invested=positions.reduce((s,x)=>s+x.initial,0);
+ tiny(44,188,'INVESTED CAPITAL COVERED');txt(44,236,pct(1-missing.reduce((s,x)=>s+x.initial,0)/invested),36,wine);
+ para(290,'The full portfolio change cannot be calculated for this window. Missing stock or currency prices have not been treated as zero returns.');
+ h(375,'Unavailable holdings');para(411,missing.map(x=>x.ticker).join(', '),muted);
+ para(692,'Select another window under Historical replay or use Sector shocks to test the entire allocation.',muted);
+ }else{
+ const sorted=[...groups].sort((a,b)=>a[1].gain-b[1].gain);
+ const delta=sorted.reduce((s,x)=>s+x[1].gain,0),after=Math.abs(base+delta)<1e-7?0:base+delta;
+ trio(176,[['ESTIMATED '+(delta>0?'GAIN':'LOSS'),money(Math.abs(delta)),delta<0?wine:teal],['PORTFOLIO CHANGE',pct(delta/base)],['RECOVERY REQUIRED',after===0?'Impossible':pct(Math.max(0,-delta/after))]]);
+ [['Before',base,muted],['After',after,delta<0?wine:teal]].forEach(([k,v,c],i)=>{const y=249+i*28;txt(44,y,k,12);rect(100,y-9,337,8,rule);rect(100,y-9,337*v/Math.max(base,after),8,c);txt(551,y,money(v),12,ink,1,true,110)});
+ h(330,'Impact by sector');
+ row(365,['Sector','Initial CAD',replay?'Sector return':'Shock','Impact CAD'],true);
+ if(sorted.length>12){const rest=sorted.splice(11);sorted.push(['Other sectors',rest.reduce((s,[k,x])=>({amount:s.amount+x.amount,gain:s.gain+x.gain}),{amount:0,gain:0})])}
+ const ht=Math.min(34,270/sorted.length);
+ sorted.forEach(([k,x],i)=>row(380+ht*(i+.6),[k,money(x.amount),pct(x.gain/x.amount),signed(x.gain)],false,ht));
+ para(682,'The starting balance excludes '+money(b.transaction_cost)+' in entry fees. Cash stays unchanged. Recovery measures the gain needed to return to '+money(base)+' after the shock.',muted,12);
+ para(733,replay?'This replay applies Yahoo Finance adjusted CAD returns between two closing dates to positions selected later. It does not measure the worst decline within the period.':'These one-time sector moves are hypothetical. All stocks in each sector receive the same shock. The test does not estimate how likely this scenario is.',wine,11)
+ }
+ }
+
  pages.push(out);
- const obj=['','<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Count 6 /Kids [6 0 R 8 0 R 10 0 R 12 0 R 14 0 R 16 0 R] >>',...['Times-Roman','Helvetica','Times-Italic'].map(f=>'<< /Type /Font /Subtype /Type1 /BaseFont /'+f+' >>')];
+ const obj=['','<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Count 8 /Kids [6 0 R 8 0 R 10 0 R 12 0 R 14 0 R 16 0 R 18 0 R 20 0 R] >>',...['Times-Roman','Helvetica','Times-Italic'].map(f=>'<< /Type /Font /Subtype /Type1 /BaseFont /'+f+' >>')];
  pages.forEach((s,i)=>{if(/NaN|Infinity/.test(s))throw Error('Invalid chart');obj.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents '+(7+2*i)+' 0 R >>','<< /Length '+s.length+' >>\nstream\n'+s+'endstream')});
  let pdf='%PDF-1.4\n',xref='xref\n0 '+obj.length+'\n0000000000 65535 f \n';
  for(let i=1;i<obj.length;i++){xref+=String(pdf.length).padStart(10,'0')+' 00000 n \n';pdf+=i+' 0 obj\n'+obj[i]+'\nendobj\n'}
@@ -912,6 +976,29 @@ function frontierView(f,dest){
  }
  $('plot').showWeights=detail;inspect(0)
 }
+const reportInputs=new WeakMap();
+function inputsFor(b){
+ if(!reportInputs.has(b))reportInputs.set(b,{});
+ return reportInputs.get(b)
+}
+function* monthlyPaths(ratios,start,N,months,seed){
+ const values=new Float64Array(N).fill(start),data=[Array(5).fill(start)];
+ let state=seed;
+ for(let month=0;month<months;month++){
+ for(let i=0;i<N;i++){
+ let v=values[i];
+ for(let d=0;d<21;d++){
+ state^=state<<13;state^=state>>>17;state^=state<<5;
+ v*=ratios[Math.floor((state>>>0)/4294967296*ratios.length)];
+ }
+ values[i]=v
+ }
+ const sorted=values.slice().sort();
+ if(!Number.isFinite(sorted[N-1]))throw Error('Try a shorter simulation horizon.');
+ data.push([.05,.25,.5,.75,.95].map(q=>{const x=q*(N-1),i=Math.floor(x);return sorted[i]+(sorted[i+1]-sorted[i])*(x-i)}));yield month;
+ }
+ return {rows:data,end:values}
+}
 function simulationView(b,p,dest){
  const series=b.portfolio_values,capital=p.investment,start=capital-b.transaction_cost,N=10000;
  if(series.length<2||series.some(t=>!Number.isFinite(t.value)||t.value<=0)||!(start>0)){
@@ -928,29 +1015,21 @@ function simulationView(b,p,dest){
  <details><summary>How does this work?</summary><p>Each of 10,000 paths starts with ${money(start)} after ${money(b.transaction_cost)} in purchase fees. Each trading day draws one portfolio return at random, with replacement. Returns compound for 21 trading days per month, 252 per year. Changing the target or horizon keeps the same draws for shared months. Resample draws a new set.</p>
  <p>Loss means ending below ${money(capital)}. Success means finishing at or above your target. The bands show percentiles at each month, not individual paths. This assumes independent days and repeats the return distribution of one test period. It can miss prolonged downturns and unseen events. No additional deposits, fees, tax or inflation adjustments. These scenarios are not forecasts.</p></details></section>`;
  const years=$('mcYears'),goal=$('mcGoal'),out=$('mcOut');
- let seed=23719,job=0,rows=[],end;
+ const prefs=inputsFor(b);
+ let seed=prefs.mc?.seed||23719,job=0,rows=[],end;
+ if(prefs.mc){years.value=prefs.mc.years;goal.value=prefs.mc.target}
+ function remember(){prefs.mc={seed,years:+years.value,target:goal.value,valid:goal.validity.valid&&Number.isFinite(goal.valueAsNumber)}}
  function run(){
- const token=++job,months=12*Number(years.value),values=new Float64Array(N).fill(start);
- let state=seed,month=0;
- const data=[Array(5).fill(start)];
+ const token=++job,months=12*Number(years.value);
+ const iter=monthlyPaths(ratios,start,N,months,seed);
+ remember();
  end=null;out.textContent='Simulating 10,000 paths…';
  function batch(){
  if(!out.isConnected||token!==job)return;
- for(let k=0;k<6&&month<months;k++){
- for(let i=0;i<N;i++){
- let v=values[i];
- for(let d=0;d<21;d++){
- state^=state<<13;state^=state>>>17;state^=state<<5;
- v*=ratios[Math.floor((state>>>0)/4294967296*ratios.length)];
- }
- values[i]=v
- }
- const sorted=values.slice().sort();
- if(!Number.isFinite(sorted[N-1])){out.textContent='Values exceed the chart range. Try a shorter horizon.';return}
- data.push([.05,.25,.5,.75,.95].map(q=>{const x=q*(N-1),i=Math.floor(x);return sorted[i]+(sorted[i+1]-sorted[i])*(x-i)}));month++
- }
- if(month<months)requestAnimationFrame(batch);
- else{rows=data;end=values;paint()}
+ try{
+ for(let k=0;k<6;k++){const step=iter.next();if(step.done){rows=step.value.rows;end=step.value.end;paint();return}}
+ requestAnimationFrame(batch)
+ }catch(e){out.textContent=e.message}
  }
  requestAnimationFrame(batch)
  }
@@ -984,14 +1063,15 @@ function simulationView(b,p,dest){
  svg.onpointerdown=svg.onpointermove=e=>{const box=svg.getBoundingClientRect();inspect(Math.round((e.clientX-box.left)*M/box.width))};
  svg.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();inspect(index+(e.key==='ArrowRight'?1:-1))}};inspect(M)
  }
- years.onchange=run;goal.oninput=paint;$('mcNew').onclick=()=>{seed=(Math.random()*4294967296>>>0)||1;run()};run()
+ years.onchange=run;goal.oninput=()=>{remember();paint()};$('mcNew').onclick=()=>{seed=(Math.random()*4294967296>>>0)||1;run()};run()
 }
 
+function initialShock(s){return /tech/i.test(s)?-30:/financ/i.test(s)?-20:/energy/i.test(s)?-15:/health/i.test(s)?-5:-10}
 function stressView(b,p,dest){
  const holdings=Object.entries(b.attribution||{}).map(([ticker,a])=>({ticker,value:a.initial,sector:(/^Group\d+$/.test(b.sectors[ticker])?tags.get(ticker)?.[0]:b.sectors[ticker])||'Unclassified'}));
  const base=p.investment-b.transaction_cost,invested=holdings.reduce((s,h)=>s+h.value,0);
  if(!holdings.length||holdings.length!==b.holdings||!Number.isFinite(invested)||invested>base+.005||base<=0){dest.innerHTML='<p>Complete allocations required. Run analysis again.</p>';return}
- const sectors=[...new Set(holdings.map(h=>h.sector))],examples=sectors.map(s=>/tech/i.test(s)?-30:/financ/i.test(s)?-20:/energy/i.test(s)?-15:/health/i.test(s)?-5:-10);
+ const sectors=[...new Set(holdings.map(h=>h.sector))],examples=sectors.map(initialShock);
  const demo=source.includes('SIMULATED');
  dest.innerHTML=`<section id="stress"><h3>Stress test</h3><p>How much would your starting portfolio be worth after a market shock?</p>
  <small>${demo?'Example allocation':'Initial allocation'} · ${money(base)} CAD after ${money(b.transaction_cost)} in fees · ${holdings.length} stocks · ${sectors.length} sectors</small>
@@ -1000,9 +1080,10 @@ function stressView(b,p,dest){
  <details><summary>How to read this test</summary><p>Both tests use your initial positions after purchase fees. Cash stays unchanged. Each sector’s contribution is the sum of its stocks’ changes in CAD. Recovery measures the gain required to return to the pre-shock balance. No additional fees, trades, deposits or taxes are modeled.</p>
  <p>Custom shocks are hypothetical one-time changes in CAD. Historical replay applies Yahoo Finance adjusted closing returns in CAD, including USD/CAD changes for US stocks. It uses today’s selected list and sector labels, so it can have survivorship bias. It compares two dates only and does not measure the largest decline in between.</p></details></section>`;
  const setup=$('stSetup'),out=$('stResults'),modes=dest.querySelectorAll('.stModes button');
- let generation=0,shocks=examples.slice(),windowKey='2020';
+ const prefs=inputsFor(b);
+ let generation=0,shocks=prefs.shocks?.slice()||examples.slice(),windowKey=prefs.windowKey||'2020';
  function show(changes,caption){
- const missing=holdings.filter(h=>!Number.isFinite(changes[h.ticker])),covered=invested-missing.reduce((s,h)=>s+h.value,0);
+ prefs.test={changes,caption};const missing=holdings.filter(h=>!Number.isFinite(changes[h.ticker])),covered=invested-missing.reduce((s,h)=>s+h.value,0);
  const groups=new Map(),lines=[];
  for(const h of holdings){
  const r=changes[h.ticker],ok=Number.isFinite(r),gain=h.value*r;
@@ -1021,8 +1102,8 @@ function stressView(b,p,dest){
  setup.innerHTML='<p>Set a one-time change for each sector, from −100% to +100%. The starting values are examples.</p><div class="stGrid">'+sectors.map((s,i)=>'<label>'+esc(s)+'<span><input type="number" required min="-100" max="100" step="any" value="'+shocks[i]+'"> %</span></label>').join('')+'</div><div class="stActions"><button type="button">Reset examples</button><button type="button">Set all to zero</button></div>';
  const inputs=[...setup.querySelectorAll('input')];
  function update(){
- if(inputs.some(x=>!x.validity.valid)){out.textContent='Enter a change between −100% and +100% for every sector.';return}
- shocks=inputs.map(x=>x.valueAsNumber);
+ if(inputs.some(x=>!x.validity.valid)){prefs.test={error:'Correct the sector changes under Stress Test.'};out.textContent='Enter a change between −100% and +100% for every sector.';return}
+ shocks=inputs.map(x=>x.valueAsNumber);prefs.shocks=shocks.slice();prefs.history=false;
  show(Object.fromEntries(holdings.map(h=>[h.ticker,shocks[sectors.indexOf(h.sector)]/100])),'Hypothetical scenario · CAD')
  }
  inputs.forEach(x=>x.oninput=update);setup.querySelectorAll('button').forEach((x,i)=>x.onclick=()=>{inputs.forEach((el,j)=>el.value=i?0:examples[j]);update()});update()
@@ -1031,19 +1112,23 @@ function stressView(b,p,dest){
  setup.innerHTML='<p>Apply historical price changes to the same starting positions. These holdings were selected later.</p><div class="stActions"><select aria-label="Historical window"><option value="2008">2008 · Financial crisis</option><option value="2020">2020 · COVID-19 sell-off</option><option value="2022">2022 · Rate hikes</option></select><button type="button">Run replay →</button></div><p></p>';
  const select=setup.querySelector('select'),btn=setup.querySelector('button');
  select.value=windowKey;
- select.onchange=()=>{windowKey=select.value;generation++;btn.disabled=false;out.textContent='';setup.lastChild.textContent=({'2008':'2007-12-31 → 2008-12-31','2020':'2020-02-19 → 2020-03-23','2022':'2021-12-31 → 2022-12-30'})[windowKey]+' · Close to close'};select.onchange();
+ select.onchange=()=>{windowKey=select.value;prefs.windowKey=windowKey;prefs.history=true;prefs.test={error:'Run the selected historical replay or switch to Sector shocks.'};generation++;btn.disabled=false;out.textContent='';setup.lastChild.textContent=({'2008':'2007-12-31 → 2008-12-31','2020':'2020-02-19 → 2020-03-23','2022':'2021-12-31 → 2022-12-30'})[windowKey]+' · Close to close'};select.onchange();
+ if(prefs.replay?.key===windowKey)show(prefs.replay.changes,prefs.replay.caption);
  btn.onclick=async()=>{
+ prefs.test={error:'Wait for a successful replay or switch to Sector shocks.'};prefs.replay=null;
  if(!local){out.textContent='Open the site through portfolio-save/launch.py to load historical prices.';return}
  const token=++generation;btn.disabled=true;out.textContent='Loading adjusted prices and exchange rates…';
  try{
  const res=await fetch('/api/stress',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbols:holdings.map(h=>h.ticker),window:windowKey}),signal:AbortSignal.timeout(120000)});
  if(!res.ok)throw Error();
- const data=await res.json();if(token===generation&&out.isConnected)show(data.returns,'Historical replay · '+data.start+' to '+data.end+' · CAD')
+ const data=await res.json();if(token===generation&&out.isConnected){
+ const caption='Historical replay · '+data.start+' to '+data.end+' · CAD';
+ prefs.replay={key:windowKey,changes:data.returns,caption};show(data.returns,caption)}
  }catch{if(token===generation)out.textContent='Replay unavailable. Check your connection and launch portfolio-save/launch.py, then try again.'}
  finally{btn.disabled=false}
  }
  }
- modes.forEach((el,i)=>el.onclick=()=>{generation++;modes.forEach(x=>x.setAttribute('aria-pressed',String(x===el)));out.textContent='';i?historical():custom()});custom()
+ modes.forEach((el,i)=>el.onclick=()=>{generation++;modes.forEach(x=>x.setAttribute('aria-pressed',String(x===el)));out.textContent='';i?historical():custom()});if(prefs.history)modes[1].click();else custom()
 }
 
 function panel(i){
