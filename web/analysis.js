@@ -333,15 +333,28 @@ function forward() {
   workspace();
   form.requestSubmit();
 }
-function example(k) {
+async function example(k) {
   if ($("run").disabled) {
     workspace();
     return;
   }
+  $("wizard").close();
+  workspace();
+  const controls = [...form.elements].filter(el => !el.disabled);
+  controls.forEach(el => el.disabled = true);
+  info("Loading example…");
+  let samples;
+  try {
+    samples = await loadSamples();
+  } catch (error) {
+    info(error.message, true);
+    return;
+  } finally {
+    controls.forEach(el => el.disabled = false);
+  }
   goal = k;
   amount = 10000;
   applySetup();
-  workspace();
   render(samples[k], "SIMULATED PRICES / EXAMPLE");
   $("report").insertAdjacentHTML(
     "afterbegin",

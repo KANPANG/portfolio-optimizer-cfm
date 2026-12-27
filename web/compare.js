@@ -214,6 +214,7 @@ async function compareAll(forceDemo = false) {
     report.dataset.screen = "yes";
     controls.forEach((x) => (x.disabled = true));
     const runs = [];
+    const samples = demo ? await loadSamples() : null;
     for (const strategy of strategyOrder) {
       if (demo) {
         runs.push(samples[strategy]);
