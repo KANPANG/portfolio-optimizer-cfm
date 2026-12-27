@@ -38,7 +38,6 @@ const fields = [
   ["confidence", "Confidence %"],
   ["num_points", "Frontier points"],
 ];
-const defaults = sampleData.parameters;
 for (const k of ["train_start", "train_end", "test_start", "test_end"])
   $("dates").insertAdjacentHTML(
     "beforeend",

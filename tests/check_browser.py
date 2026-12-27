@@ -43,6 +43,33 @@ try:
             p.evaluate("example('max_sharpe')")
             return p
 
+        probe = browser.new_page()
+        probe.set_default_timeout(9000)
+        requests = []
+        def serve_sample(route):
+            requests.append(route.request.url)
+            if len(requests) == 1:
+                route.fulfill(status=503)
+            else:
+                route.continue_()
+
+        probe.route("**/static/examples.json", serve_sample)
+        probe.goto(url)
+        assert not requests
+        probe.get_by_text("Explore a $10,000 example").click()
+        probe.wait_for_selector('#status:text("Could not load")')
+        assert probe.is_enabled("#run")
+        probe.click("#sample")
+        probe.click('button:text("Compare all three examples")')
+        probe.wait_for_selector('#report h3:text("Three strategies")')
+        assert len(requests) == 2
+        assert probe.evaluate(
+            "async () => JSON.stringify(defaults) === "
+            "JSON.stringify((await loadSamples()).max_sharpe.parameters)"
+        )
+        probe.close()
+        print("PASS: lazy data, retry, comparison and shared cache")
+
         p = visit()
         p.click("#planOpen")
         p.fill("#planName", "Example")
