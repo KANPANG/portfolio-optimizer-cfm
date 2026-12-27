@@ -1,6 +1,19 @@
 # Portfolio Lab
 
-A portfolio simulator for Canadian-dollar investors. Explore how three allocation strategies perform on the same candidate stocks, then trace the difference to individual holdings.
+[![Portfolio Lab checks](https://github.com/KANPANG/portfolio-optimizer-cfm/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/KANPANG/portfolio-optimizer-cfm/actions/workflows/tests.yml)
+![Python 3.12](https://img.shields.io/badge/Python-3.12-386787)
+![FastAPI](https://img.shields.io/badge/FastAPI-16766D)
+![SciPy](https://img.shields.io/badge/SciPy-386787)
+![JavaScript](https://img.shields.io/badge/JavaScript-70553B)
+![Docker](https://img.shields.io/badge/Docker-386787)
+
+**Which stocks explain the return gap between two strategies?** Portfolio Lab builds three portfolios from the same pool of up to 30 US and Canadian stocks. It tracks each portfolio in Canadian dollars and breaks down the difference in gains by stock and purchase fees.
+
+[Run locally](#try-it-locally) · [Python optimizer](backend/optimizer.py) · [Backtest](backend/backtesting.py) · [Strategy comparison](web/compare.js) · [Tests](#tests)
+
+![Three strategies starting with CAD 10,000 from October 2025 through September 2026. Minimum volatility finishes highest, followed by maximum Sharpe and maximum return.](docs/strategy-comparison.webp)
+
+In this run, minimum volatility finished **CAD 2,422.18** ahead of maximum return. Under **What drove the difference?**, select those two strategies to see how each holding widened or narrowed the gap. The bundled demo uses simulated prices and gives different results.
 
 ## Project origin
 
@@ -32,7 +45,21 @@ Choose the $10,000 example for a walkthrough using simulated prices. For histori
 
 The screening step checks data availability, liquidity and currency. Prices are adjusted for corporate actions and USD series are converted to CAD. The optimizer estimates annual arithmetic returns and covariance from daily training observations using 252 trading days per year. It selects a subset and solves for constrained weights. Subset selection can miss the global optimum.
 
+### How the optimizer chooses weights
+
+For each selected set of stocks, the [Python optimizer](backend/optimizer.py) fits weights under the stock and sector limits. Each strategy uses a different objective.
+
+| Strategy | Training objective | SciPy solver |
+| --- | --- | --- |
+| Minimum volatility | Minimize portfolio variance | SLSQP |
+| Maximum Sharpe | Maximize expected return above the risk-free rate divided by portfolio volatility | SLSQP |
+| Maximum return | Maximize the weighted sum of estimated returns | HiGHS linear programming |
+
+### How the backtest measures performance
+
 The backtest buys fractional positions at the first shared close after deducting initial trade fees. It holds through the last shared close without rebalancing. End dates are excluded. No taxes, spreads, slippage or exit charges are included. Strategy objectives describe the training period. Out-of-sample rankings may differ.
+
+### Simulation and stress tests
 
 The simulation resamples daily portfolio returns independently with replacement, 21 draws per month. A short window may omit severe market regimes. Stress tests apply changes to the initial allocation after fees. Historical replay compares two closes using later-selected positions. Missing prices suppress portfolio totals. Current sectors and the candidate list can introduce survivorship bias. All scenarios are educational.
 
