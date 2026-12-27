@@ -29,9 +29,7 @@ def sharpe_ratio(returns, risk_free_rate=0.03):
     annual_return = annualized_return(returns)
     volatility = annualized_volatility(returns)
 
-    return (annual_return - risk_free_rate) / volatility.replace(
-        0, np.nan
-    )
+    return (annual_return - risk_free_rate) / volatility.replace(0, np.nan)
 
 
 def covariance_matrix(returns):
@@ -54,36 +52,16 @@ def calculate_metrics(prices):
     if len(returns) < 2:
         raise ValueError("Insufficient price history")
 
-    metrics = pd.DataFrame({
-        "Annual Return (%)": annualized_return(returns) * 100,
-        "Volatility (%)": annualized_volatility(returns) * 100,
-        "Sharpe Ratio": sharpe_ratio(returns),
-        "Total Return (%)": cumulative_return(returns).iloc[-1] * 100
-    })
+    metrics = pd.DataFrame(
+        {
+            "Annual Return (%)": annualized_return(returns) * 100,
+            "Volatility (%)": annualized_volatility(returns) * 100,
+            "Sharpe Ratio": sharpe_ratio(returns),
+            "Total Return (%)": cumulative_return(returns).iloc[-1] * 100,
+        }
+    )
 
     return metrics.round(4)
 
 
 # Test the functions
-if __name__ == "__main__":
-
-    from market_data import get_stock_prices
-
-    tickers = ["AAPL", "MSFT", "NVDA", "RY.TO", "TD.TO"]
-
-    prices = get_stock_prices(
-        tickers,
-        "2024-01-01",
-        "2026-01-01"
-    )
-
-    returns = calculate_returns(prices)
-
-    print("\nDaily Returns:")
-    print(returns.head())
-
-    print("\nFinancial Metrics:")
-    print(calculate_metrics(prices).to_string())
-
-    print("\nCovariance Matrix:")
-    print(covariance_matrix(returns).round(4))

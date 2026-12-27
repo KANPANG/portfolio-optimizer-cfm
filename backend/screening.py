@@ -1,15 +1,10 @@
 import numpy as np
 import pandas as pd
-import yfinance as yf
+from history_cache import history
 
 
 def screen_stock(
-    ticker,
-    start_date,
-    end_date,
-    min_volume=5000,
-    min_trading_days=18,
-    min_months=12
+    ticker, start_date, end_date, min_volume=5000, min_trading_days=18, min_months=12
 ):
     """
     Check whether a stock meets the screening criteria.
@@ -23,7 +18,7 @@ def screen_stock(
         "currency": None,
         "average_volume": None,
         "trading_days": 0,
-        "reason": None
+        "reason": None,
     }
 
     if not ticker:
@@ -37,13 +32,7 @@ def screen_stock(
         raise ValueError("Invalid date range")
 
     try:
-        stock = yf.Ticker(ticker)
-
-        data = stock.history(
-            start=start_date,
-            end=end_date,
-            auto_adjust=True
-        )
+        data, currency = history(ticker, start_date, end_date)
 
         # 1. Check data availability
         if data.empty:
@@ -53,7 +42,6 @@ def screen_stock(
         data.index = data.index.tz_localize(None)
 
         # 2. Check currency
-        currency = stock.history_metadata.get("currency")
 
         result["currency"] = currency
 
@@ -78,9 +66,7 @@ def screen_stock(
         # 4. Check average daily volume
         average_volume = valid["Volume"].mean()
 
-        result["average_volume"] = round(
-            float(average_volume), 2
-        )
+        result["average_volume"] = round(float(average_volume), 2)
 
         if average_volume < min_volume:
             result["reason"] = "Insufficient trading volume"
@@ -94,11 +80,7 @@ def screen_stock(
 
         last_month = end.to_period("M") - 1
 
-        expected_months = pd.period_range(
-            first_month,
-            last_month,
-            freq="M"
-        )
+        expected_months = pd.period_range(first_month, last_month, freq="M")
 
         if len(expected_months) < min_months:
             result["reason"] = "Insufficient historical period"
@@ -111,14 +93,11 @@ def screen_stock(
             .reindex(expected_months, fill_value=0)
         )
 
-        failed_months = monthly_days[
-            monthly_days < min_trading_days
-        ]
+        failed_months = monthly_days[monthly_days < min_trading_days]
 
         if not failed_months.empty:
             result["reason"] = (
-                f"Insufficient trading days in "
-                f"{len(failed_months)} month(s)"
+                f"Insufficient trading days in {len(failed_months)} month(s)"
             )
             return result
 
@@ -134,12 +113,7 @@ def screen_stock(
 
 
 def screen_stocks(
-    tickers,
-    start_date,
-    end_date,
-    min_volume=5000,
-    min_trading_days=18,
-    min_months=12
+    tickers, start_date, end_date, min_volume=5000, min_trading_days=18, min_months=12
 ):
     """
     Screen multiple stocks and return a summary.
@@ -147,22 +121,13 @@ def screen_stocks(
 
     results = []
 
-    tickers = list(dict.fromkeys(
-        ticker.strip().upper()
-        for ticker in tickers
-    ))
+    tickers = list(dict.fromkeys(ticker.strip().upper() for ticker in tickers))
 
     for ticker in tickers:
-
         print(f"Screening {ticker}...")
 
         result = screen_stock(
-            ticker,
-            start_date,
-            end_date,
-            min_volume,
-            min_trading_days,
-            min_months
+            ticker, start_date, end_date, min_volume, min_trading_days, min_months
         )
 
         results.append(result)
@@ -171,47 +136,3 @@ def screen_stocks(
 
 
 # Test the screening module
-if __name__ == "__main__":
-
-    tickers = [
-        "AAPL",
-        "MSFT",
-        "NVDA",
-        "AMZN",
-        "GOOGL",
-        "META",
-        "RY.TO",
-        "TD.TO",
-        "SHOP.TO",
-        "ENB.TO",
-        "INVALIDXYZ123"
-    ]
-
-    results = screen_stocks(
-        tickers,
-        "2024-01-01",
-        "2026-01-01"
-    )
-
-    print("\nStock Screening Results")
-    print("=" * 80)
-
-    print(results.to_string(index=False))
-
-    eligible = results[
-        results["eligible"]
-    ]["ticker"].tolist()
-
-    rejected = results[
-        ~results["eligible"]
-    ]["ticker"].tolist()
-
-    print("\nEligible Stocks:")
-    print(eligible)
-
-    print("\nRejected Stocks:")
-    print(rejected)
-
-    print(f"\nTotal Screened: {len(results)}")
-    print(f"Total Eligible: {len(eligible)}")
-    print(f"Total Rejected: {len(rejected)}")
