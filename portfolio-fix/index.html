@@ -498,7 +498,11 @@ body{font-kerning:normal;text-rendering:optimizeLegibility}
 #lab .pairMenu select{font:inherit;padding:8px;background:var(--field);color:inherit;border:1px solid var(--line)}
 #lab #pairDrivers{margin-top:32px}
 @container(max-width:640px){#lab .atrList>div{grid-template-columns:1fr auto auto;gap:4px 12px;font-size:16px}#lab .atrList i{grid-column:1/-1;grid-row:2}}
-</style><body data-palette="Espresso"><section id="cover">
+#lab .printTools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0;color:var(--muted)}
+#lab .printTools button,#lab .printTools select{background:transparent;font:inherit;color:var(--accent);border:1px solid var(--accent);padding:8px 16px;border-radius:4px;width:auto}
+#lab .printTools select{color:inherit;border-color:var(--line);background:var(--field)}
+#lab .printTools button:hover{background:var(--accent);color:var(--bg)}
+#lab #pdfTop{background:var(--accent);color:var(--bg);padding:12px 20px;border-radius:4px;font:inherit;white-space:nowrap}#lab #pdfTop:hover{filter:brightness(1.1)}#lab header+.row{flex-wrap:wrap;gap:12px}</style><body data-palette="Espresso"><section id="cover">
 <header><b>CP &nbsp; / &nbsp; WATERLOO</b><label class="picker"><select class="themes" aria-label="Colour palette" onchange="setPalette(this.value)"><option value="Bordeaux">A · Bordeaux</option><option value="Delft">B · Delft</option><option selected value="Espresso">C · Espresso 90</option><option value="Midnight">D · Midnight</option></select></label><button onclick="workspace();form.scrollIntoView()">Advanced tools ↗</button></header>
 <div class="center">
 <div class="mark"><svg width="130" height="52" style="display:block;margin:16px auto 0" aria-hidden="true"><g stroke="#20634F" fill="#20634F" transform="translate(10 30)"><path d="M0 -5v22"/><rect x="-3" width="6" height="12"/></g><g stroke="#20634F" fill="#20634F" transform="translate(23 23)"><path d="M0 -5v22"/><rect x="-3" width="6" height="12"/></g><g stroke="#A34354" fill="#A34354" transform="translate(36 27)"><path d="M0 -5v22"/><rect x="-3" width="6" height="12"/></g><g stroke="#20634F" fill="#20634F" transform="translate(49 19)"><path d="M0 -5v22"/><rect x="-3" width="6" height="12"/></g><g stroke="#20634F" fill="#20634F" transform="translate(62 12)"><path d="M0 -5v22"/><rect x="-3" width="6" height="12"/></g><g stroke="#A34354" fill="#A34354" transform="translate(75 18)"><path d="M0 -5v22"/><rect x="-3" width="6" height="12"/></g><g stroke="#A34354" fill="#A34354" transform="translate(88 22)"><path d="M0 -5v22"/><rect x="-3" width="6" height="12"/></g><g stroke="#20634F" fill="#20634F" transform="translate(101 14)"><path d="M0 -5v22"/><rect x="-3" width="6" height="12"/></g><g stroke="#20634F" fill="#20634F" transform="translate(114 7)"><path d="M0 -5v22"/><rect x="-3" width="6" height="12"/></g></svg></div>
@@ -529,7 +533,7 @@ body{font-kerning:normal;text-rendering:optimizeLegibility}
 <div class="row"><button id="prev" onclick="quizBack()">← Back</button><button class="primary" id="next" onclick="quizNext()">Continue →</button></div>
 </dialog>
 <div id="lab" inert><header><button onclick="enter(false)">← &nbsp; CP / PORTFOLIO LAB</button><label class="picker"><select class="themes" aria-label="Colour palette" onchange="setPalette(this.value)"><option value="Bordeaux">A · Bordeaux</option><option value="Delft">B · Delft</option><option selected value="Espresso">C · Espresso 90</option><option value="Midnight">D · Midnight</option></select></label><span id="connection">Checking API…</span></header>
-<div class="row"><h2>Portfolio simulator</h2><button class="green" onclick="guide()">Guided setup ↗</button></div>
+<div class="row"><h2>Portfolio simulator</h2><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><button class="green" onclick="guide()">Guided setup ↗</button><button type="button" id="pdfTop" onclick="const dl=document.querySelector('#report .printTools button');if(dl)dl.click();else alert('Run analysis or Compare all strategies first. Once the results appear, click Download PDF again.')">Download PDF ↓</button></div></div>
 <div class="grid"><form id="params"><div class="row"><small>Your settings</small><button type="reset">Reset</button></div>
 <label>Virtual starting amount · CAD<input type="number" required min=".01" step=".01" name="investment" value="10000"></label>
 <label>Strategy<select name="strategy"><option value="max_sharpe">Maximum Sharpe</option><option value="min_volatility">Minimum volatility</option><option value="max_return">Maximum return</option></select></label>
@@ -574,12 +578,154 @@ const table=(heads,rows)=>'<div class="scroll"><table><thead><tr>'+heads.map(x=>
 function stats(pairs){return '<div class="stats">'+pairs.map(([k,v,c])=>`<div><small>${esc(k)}</small><b class="${c||''}">${esc(v)}</b></div>`).join('')+'</div>'}
 function screened(a){return '<h3>'+a.filter(x=>x.eligible).length+' of '+a.length+' eligible</h3>'+table(['Symbol','Result','Currency','Avg volume','Days'],a.map(x=>[x.ticker,x.eligible?'Passed':x.reason,x.currency,num(x.average_volume),x.trading_days]))}
 let result,source;
+function reportButton(runs,demo,focus){
+ const box=document.createElement('div');box.className='printTools';
+ box.innerHTML='<button type="button">Download report ↓</button><small>6 pages · PDF</small>';
+ const b=box.firstChild;
+ if(runs.length>1){
+ const m=document.createElement('select');m.setAttribute('aria-label','Featured strategy in report');
+ runs.forEach((r,i)=>m.add(new Option(labels[r.parameters.strategy],i)));m.selectedIndex=focus;
+ m.onchange=()=>focus=m.selectedIndex;box.prepend('Report focus ',m)
+ }
+ $('report').querySelector('h3').after(box);
+ b.onclick=()=>{try{
+ const blob=printLab(runs,demo,focus),a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);a.download='Portfolio-Lab-'+(demo?'Example-':'')+runs[focus].parameters.strategy+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ }catch(e){console.error(e);box.lastChild.textContent='Report unavailable. Run a fresh analysis.'}}
+}
+function printLab(runs,demo,focus){
+ const r=runs[focus],b=r.backtest,p=r.parameters,m=r.benchmark,risk=r.risk,vals=b.portfolio_values,name=labels[p.strategy],period=v=>v[0].date+'  /  '+v.at(-1).date,dates=period(vals);
+ const date=new Date().toLocaleDateString('en-CA',{month:'short',year:'numeric',day:'numeric'}),kind=demo?'SIMULATED EXAMPLE':'HISTORICAL TEST';
+ const ink='40332f',gold='edc58e',paper='f9f6ed',muted='725f54',rule='dbd0c2',wine='963e50',teal='256453',blue='476888',violet='816490',pal=[ink,wine,blue,violet,teal,'bb864a'];
+ const colors=h=>h.match(/../g).map(x=>(parseInt(x,16)/255).toFixed(3)).join(' ');
+ const safe=x=>String(x).replace(/[–—−]/g,'-').replace(/[’‘]/g,"'").replace(/[^ -~]/g,' ').replace(/[()\\]/g,'\\$&');
+ let pages=[],out='',dark=false;
+ const draw=s=>out+=s+'\n',rect=(x,y,w,h,c)=>draw(colors(c)+' rg '+[x,842-y-h,w,h].join(' ')+' re f');
+ function line(points,c,w=1){draw(colors(c)+' RG '+w+' w 1 J 1 j '+points.map(([x,y],i)=>x.toFixed(2)+' '+(842-y).toFixed(2)+(i?' l':' m')).join(' ')+' S')}
+ const ctx=document.createElement('canvas').getContext('2d');
+ function txt(x,y,t,size=11,c=ink,f=1,right=false,max=510){
+  ctx.font=(f===3?'italic ':'')+size+'px '+(f===2?'Arial':'Times New Roman');
+  let width=ctx.measureText(String(t)).width;
+  if(width>max){size*=max/width;width=max}
+  draw('BT /F'+f+' '+size+' Tf '+colors(c)+' rg '+(right?x-width:x)+' '+(842-y)+' Td ('+safe(t)+') Tj ET')
+ }
+ const h=(y,t)=>txt(44,y,t,23),tiny=(x,y,t)=>txt(x,y,t,9,dark?gold:muted,2);
+ function para(y,t,c=ink,size=13){
+  let row='';ctx.font=size+'px Times New Roman';
+  for(const word of t.split(' ')){if(ctx.measureText(row+' '+word).width>494){txt(44,y,row,size,c);row='';y+=size+5}row+=(row?' ':'')+word}txt(44,y,row,size,c)
+ }
+ function page(title,sub,cover=false){
+  if(out)pages.push(out);out='';dark=cover;
+  const fg=cover?paper:ink,edge=cover?'806b5c':rule;
+  rect(0,0,595,842,cover?ink:paper);
+  for(let j=0;j<5;j++){let y=34+[5,1,4,-2,-6][j],x=45+j*6;rect(x,y,3,8,cover?gold:ink);rect(x+1,y-3,1,14,cover?gold:ink)}
+  txt(86,43,'PORTFOLIO LAB',14,fg);txt(551,42,kind+'   /   CAD',9,fg,2,true);
+  rect(44,60,507,.7,edge);txt(44,110,title,34,fg);txt(44,134,sub,12,cover?gold:muted,3);
+  rect(44,783,507,.7,edge);txt(44,805,'Chloe Pang    /    '+date+'    /    '+name,10,fg,2);
+  txt(551,805,'0'+(pages.length+1)+'   /   06',10,fg,2,true)
+ }
+ function row(y,arr,head=false,ht=24){
+  let step=342/(arr.length-1);
+  if(head)rect(44,y-ht*.68,507,ht,ink);
+  arr.forEach((v,i)=>txt(i?545-(arr.length-1-i)*step:50,y,v,head?9:Math.min(12,ht*.72),head?paper:ink,head?2:1,!!i,i?step-5:153));
+  if(!head)rect(44,y+ht*.32,507,.5,rule)
+ }
+ function chart(y,H,series,start,end,fmt,cols=pal){
+  const flat=series.flat(),lo=Math.min(...flat),hi=Math.max(...flat),range=hi-lo||1;
+  for(let j=0;j<5;j++){let yy=y+H*j/4;rect(108,yy,443,.5,dark?'705e52':rule);txt(100,yy+3,fmt(hi-range*j/4),9,dark?paper:muted,2,true,59)}
+  for(let i=series.length-1;i>=0;i--)line(series[i].map((v,j)=>[108+443*j/Math.max(1,series[i].length-1),y+H*(hi-v)/range]),cols[i],i?1.25:2.2);
+  txt(108,y+H+17,start,9,dark?paper:muted,2);txt(551,y+H+17,end,9,dark?paper:muted,2,true)
+ }
+ const cash=x=>'$'+Math.round(x).toLocaleString('en-CA'),signed=x=>(x<0?'-':'+')+money(Math.abs(x)),pp=x=>num(x*100)+' pp';
+ function legend(y,names){names.forEach((n,i)=>{let x=44+i*507/names.length;rect(x,y-7,10,6,pal[i]);txt(x+16,y,n,10,ink,2,false,507/names.length-20)})}
+ page('Portfolio review',dates+'     /     '+p.tickers.length+' candidates     /     '+b.holdings+' holdings',true);
+ txt(44,194,name,29,paper,3);tiny(44,240,'ENDING VALUE');txt(44,296,money(b.final_value),54,gold);
+ [['STARTING VALUE',money(b.initial_investment)],['NET CHANGE',signed(b.profit_loss)],['TOTAL RETURN',pct(b.total_return)]].forEach(([a,d],i)=>{tiny(44+174*i,342,a);txt(44+174*i,371,d,23,paper,1,false,166)});
+ chart(415,160,[vals.map(x=>x.value)],vals[0].date,vals.at(-1).date,cash,[gold]);
+ const gap=b.total_return-m.summary[1]['Return (%)']/100;
+ para(645,'After '+money(b.transaction_cost)+' in purchase fees, the portfolio finished '+gapText(gap)+' an equal split across the same stocks. Its largest decline from a previous peak was '+pct(Math.abs(b.max_drawdown))+'.',paper,15);
+ tiny(44,735,demo?'ILLUSTRATIVE PRICES ONLY   /   NO ACTUAL MARKET RETURNS':'HISTORICAL SIMULATION   /   NO TRADES EXECUTED');
+ const {held}=exposure(r),sector=k=>demo?(tags.get(k)?.[0]||'Unclassified'):b.sectors[k]||'Unclassified',sectors={};
+ held.forEach(([k,w])=>sectors[sector(k)]=(sectors[sector(k)]||0)+w);
+ page('Portfolio allocation','Initial holdings   /   '+money(b.costs.total_invested)+' invested   /   '+money(b.costs.remaining_cash)+' cash');
+ let x=44;const groups=Object.entries(sectors).sort((a,b)=>b[1]-a[1]),g=groups.slice(0,5);
+ if(groups.length>5)g.push(['Other sectors',groups.slice(5).reduce((a,v)=>a+v[1],0)]);
+ g.forEach(([k,w],i)=>{rect(x,164,w*507,14,pal[i]);x+=w*507;const z=44+172*(i%3),y=201+20*Math.floor(i/3);rect(z,y-7,7,7,pal[i]);txt(z+12,y,k+'  '+pct(w),11,ink,1,false,150)});
+ const ht=Math.min(40,445/held.length);
+ row(265,['Stock / sector','Weight','Initial CAD','Final CAD','Gain CAD'],true);
+ held.forEach(([k,w],i)=>{let a=b.attribution[k];row(281+ht*(i+.5),[k+'   /   '+sector(k),pct(w),money(a.initial),money(a.ending),signed(a.gain)],false,ht)});
+ para(751,'Weights apply to invested capital. Stock gains exclude entry fees.'+(demo?' Example sector names follow the map. The model used simulated groups.':''),muted,11);
+ const keys=m.summary.map(a=>a.name),v=m.values;
+ page(demo?'Simulated performance':'Historical performance','Portfolio value in CAD   /   '+dates);
+ legend(175,keys);chart(200,237,keys.map(k=>v.map(x=>x[k])),v[0].date,v.at(-1).date,cash);
+ h(511,'Market comparison');row(549,['Benchmark','Final CAD','Return','Volatility','Sharpe','Drawdown'],true);
+ m.summary.forEach((a,i)=>row(581+i*28,[a.name,money(a['Final Value']),pct(a['Return (%)']/100),pct(a['Volatility (%)']/100),num(a.Sharpe),pct(a['Max Drawdown (%)']/100)]));
+ para(710,'Equal weight uses the same holdings. VFV and XIC represent US and Canadian equities through Canadian-listed funds. Each fund incurs one initial purchase fee. Volatility is annualized.',muted);
+ page('Risk analysis','Decline from the highest portfolio value reached so far, including starting capital');
+ let peak=b.initial_investment;const dd=vals.map(t=>{peak=Math.max(peak,t.value);return t.value/peak-1});
+ chart(177,160,[dd],vals[0].date,vals.at(-1).date,pct,[wine]);h(408,'Risk and downside');
+ [['Annual volatility',pct(b.annual_volatility)],['Maximum drawdown',pct(b.max_drawdown)],['Sharpe ratio',num(b.sharpe_ratio)],['Sortino ratio',num(risk.sortino_ratio)],['Beta vs VFV',num(risk.beta)],['Best / worst day',pct(risk.best_day)+' / '+pct(risk.worst_day)],['Daily VaR',pct(risk.var)+'   /   '+money(risk.var_amount)],['Daily CVaR',pct(risk.cvar)+'   /   '+money(risk.cvar_amount)]].forEach((a,i)=>row(442+i*27,a));
+ para(674,'At '+pct(p.confidence)+' confidence, VaR estimates a daily loss threshold. CVaR averages losses in the tail. Dollar amounts use the starting balance. Losses can exceed both estimates.',muted);
+ para(737,'Daily risk metrics use returns after the opening purchase. Drawdown includes the opening fee. The annual risk-free rate was '+pct(p.risk_free_rate)+'.',muted,11);
+ const bs=runs.map(q=>q.backtest),names=runs.map(q=>labels[q.parameters.strategy]),same=new Set(bs.map(q=>period(q.portfolio_values))).size===1;
+ if(bs.length>1){
+  page('Strategy comparison',same?'Same starting capital and date range   /   '+dates:'Different test windows. Dates are shown for each strategy below.');
+  const maps=bs.map(q=>new Map(q.portfolio_values.map(t=>[t.date,t.value]))),common=[...maps[0].keys()].filter(d=>maps.every(a=>a.has(d)));
+  legend(170,names);
+  if(common.length>1)chart(196,180,maps.map(a=>common.map(d=>a.get(d))),common[0],common.at(-1),cash);
+  else para(260,'Too few shared dates to compare paths.');
+  row(444,['Measure',...names],true);
+  [['First observation',q=>q.portfolio_values[0].date],['Last observation',q=>q.portfolio_values.at(-1).date],['Final value',q=>money(q.final_value)],['Total return',q=>pct(q.total_return)],['Annual volatility',q=>pct(q.annual_volatility)],['Maximum drawdown',q=>pct(q.max_drawdown)],['Sharpe ratio',q=>num(q.sharpe_ratio)],['Entry fees',q=>money(q.transaction_cost)],['Positions',q=>q.holdings]].forEach(([a,fn],i)=>row(474+25*i,[a,...bs.map(fn)]));
+  para(710,'The chart uses shared trading days. The table covers each full test. Strategy names describe training objectives. Performance is measured afterward on a separate set of dates.',muted);
+ }else{
+  page('Efficient frontier','Training estimates for the selected holdings   /   '+p.train_start+' to '+p.train_end+' (end excluded)');
+  let f=(r.frontier||[]).filter(t=>Number.isFinite(t.volatility)&&Number.isFinite(t.return));
+  if(f.length){
+   const xs=f.map(t=>t.volatility),ys=f.map(t=>t.return),min=Math.min(...xs),max=Math.max(...xs),bottom=Math.min(...ys),top=Math.max(...ys);
+   tiny(44,180,'ESTIMATED ANNUAL RETURN');
+   for(let i=0;i<5;i++){rect(105,212+i*52,446,.5,rule);txt(95,215+i*52,pct(top-(top-bottom)*i/4),10,muted,2,true)}
+   const pts=f.map(t=>[105+446*(t.volatility-min)/(max-min||1),212+208*(top-t.return)/(top-bottom||1)]);
+   line(pts,teal,2);txt(105,440,pct(min));txt(551,440,pct(max),11,ink,1,true);tiny(262,461,'ANNUAL VOLATILITY');
+   row(516,['Sampled portfolio','Volatility','Return','Sharpe'],true);
+   [['Lowest volatility','volatility',1],['Highest Sharpe','sharpe',-1],['Highest return','return',-1]].forEach(([label,k,d],i)=>{
+    const a=f.filter(t=>Number.isFinite(t[k])).sort((a,b)=>d*(a[k]-b[k]))[0];if(!a)return;
+    const [x,y]=pts[f.indexOf(a)];rect(x-3,y-3,6,6,wine);row(550+i*30,[label,pct(a.volatility),pct(a.return),num(a.sharpe)])});
+  }else para(232,'No feasible frontier was returned for these training data and constraints.');
+  para(664,'The curve shows estimated risk and return as the model changes the weights on these stocks. The highest sampled Sharpe ratio applies only to the points tested.',muted);
+  para(738,'Choose Compare all strategies in Portfolio Lab to include a three-strategy comparison on this page.',muted,11)
+ }
+ const picks=[...document.querySelectorAll('#pairDrivers select')].map(el=>+el.value);
+ const pair=same&&picks.length===2&&picks[0]!==picks[1],a=pair?bs[picks[0]]:b,z=pair?bs[picks[1]]:null;
+ const diff=fn=>fn(a)-(z?fn(z):0),gain=(t,k)=>t.attribution[k]?.gain??0;
+ const entries=[...new Set([...Object.keys(a.attribution),...Object.keys(z?.attribution||{})])].map(k=>[k,diff(t=>gain(t,k))]).sort((u,v)=>Math.abs(v[1])-Math.abs(u[1]));
+ const total=entries.reduce((s,t)=>s+t[1],0),fees=diff(t=>-t.transaction_cost),net=diff(t=>t.profit_loss);
+ if(!Number.isFinite(total+fees-net)||Math.abs(total+fees-net)>.005)throw Error('Reconciliation failed');
+ page('Performance attribution',pair?names[picks[0]]+' minus '+names[picks[1]]+'   /   difference in CAD gains':name+'   /   contribution to net profit or loss');
+ const shown=entries.slice(0,8);if(entries.length>8)shown.push(['Other stocks',entries.slice(8).reduce((s,t)=>s+t[1],0)]);
+ const scale=Math.max(.01,...shown.map(t=>Math.abs(t[1])));
+ tiny(44,164,'LARGEST DRIVERS BY MAGNITUDE');tiny(392,164,'CAD');tiny(510,164,'POINTS');
+ shown.forEach(([k,v],i)=>{let y=188+i*22,w=110*Math.abs(v)/scale;txt(44,y,k,11,ink,1,false,80);rect(240,y-12,.5,17,rule);rect(v<0?240-w:240,y-7,w,6,v<0?wine:teal);txt(440,y,signed(v),11,ink,1,true);txt(550,y,pp(v/a.initial_investment),11,ink,1,true)});
+ row(405,['Stock gains','Fee impact',pair?'Net difference':'Net change'],true);row(433,[signed(total),signed(fees),signed(net)]);
+ para(469,'Points are percentages of starting capital. Totals use unrounded amounts. '+(pair?'A stock absent from a strategy contributes zero to that side.':'Each contribution is the change in the invested amount before fees.'),muted,11);
+ h(531,'Method and limits');
+ para(561,'Training ran from '+p.train_start+' to '+p.train_end+' (end excluded). The model used '+p.min_holdings+' to '+p.max_holdings+' holdings, '+pct(p.min_weight)+' to '+pct(p.max_weight)+' per position and a '+pct(p.max_sector_weight)+' sector cap. Each initial purchase cost '+money(p.fee_per_trade)+'.',ink,12);
+ para(618,'The model scores stocks before optimizing weights. This can miss a global optimum. The test allows fractional holdings with no rebalancing, exit fees, slippage or taxes. '+(demo?'All prices and optimization groups in this example are simulated.':'Adjusted prices from Yahoo Finance are expressed in CAD. Current classifications and a preset universe can bias historical results.'),ink,12);
+ para(717,'Educational simulation only. Past results do not predict future returns. This report does not provide investment advice.',wine,13);
+ pages.push(out);
+ const obj=['','<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Count 6 /Kids [6 0 R 8 0 R 10 0 R 12 0 R 14 0 R 16 0 R] >>',...['Times-Roman','Helvetica','Times-Italic'].map(f=>'<< /Type /Font /Subtype /Type1 /BaseFont /'+f+' >>')];
+ pages.forEach((s,i)=>{if(/NaN|Infinity/.test(s))throw Error('Invalid chart');obj.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents '+(7+2*i)+' 0 R >>','<< /Length '+s.length+' >>\nstream\n'+s+'endstream')});
+ let pdf='%PDF-1.4\n',xref='xref\n0 '+obj.length+'\n0000000000 65535 f \n';
+ for(let i=1;i<obj.length;i++){xref+=String(pdf.length).padStart(10,'0')+' 00000 n \n';pdf+=i+' 0 obj\n'+obj[i]+'\nendobj\n'}
+ return new Blob([pdf+xref+'trailer\n<< /Size '+obj.length+' /Root 1 0 R >>\nstartxref\n'+pdf.length+'\n%%EOF\n'],{type:'application/pdf'})
+}
+
 function render(r,label){
  result=r;source=label;$('report').classList.add('done');
  const b=r.backtest,p=r.parameters;
  $('report').innerHTML=`<div class="row"><small class="tag">${esc(label)} · CAD</small><button class="green" onclick="form.scrollIntoView({block:'start'})">Edit settings ↗</button></div><h3>${esc(labels[p.strategy])}</h3><small>${money(p.investment)} · ${esc(b.portfolio_values[0].date)} — ${esc(b.portfolio_values.at(-1).date)}</small>`+
  story(b,r.benchmark)+stats([['Final value',money(b.final_value)],['Total return',pct(b.total_return),b.total_return>=0?'green':'red'],['Annual volatility',pct(b.annual_volatility)],['Max drawdown',pct(b.max_drawdown),'red'],['Sharpe',num(b.sharpe_ratio)]])+
  '<details><summary>How do I read these numbers?</summary><p>Total return measures the change from the starting amount after purchase fees. Volatility measures how much daily returns varied, expressed on a yearly scale. Drawdown is the largest drop from an earlier peak. Sharpe compares return above a reference rate with the size of the swings.</p><p>Holdings shows where the money went. Risk explores losses. Frontier shows the trade-offs estimated before the test. Screening explains which stocks qualified.</p></details><nav id="views"></nav><div id="panel"></div><div id="actions" class="row"><small>'+(label.startsWith('SIMULATED')?'Simulated prices':'Historical simulation')+' · Initial buy fees only</small><button id="save">Export JSON ↓</button></div>';
+ reportButton(comparison?.runs.includes(r)?comparison.runs:[r],label.startsWith('SIMULATED'),comparison?.runs.includes(r)?comparison.runs.indexOf(r):0);
  $('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({source,...r},null,2)],{type:'application/json'}));a.download=label.includes('SIMULATED')?'example.json':'analysis.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
  ['Performance','Holdings','Risk','Frontier','Screening','Insights'].forEach((name,i)=>{const btn=document.createElement('button');btn.textContent=name;btn.onclick=()=>{for(const x of $('views').children)x.classList.toggle('active',x===btn);panel(i)};$('views').append(btn)});
  $('views').firstChild.click()
@@ -1084,6 +1230,7 @@ function showComparison(){
  const aligned=new Set(windowDates).size===1;
  report.innerHTML='<small class="tag">'+(demo?'SIMULATED PRICES / EXAMPLE':'HISTORICAL TEST')+' · CAD</small><h3>Three strategies, side by side</h3><p>'+money(bs[0].initial_investment)+' each · '+runs[0].parameters.tickers.length+' candidate stocks · '+(aligned?esc(windowDates[0]):'Trading dates differ. Check each period below.')+'</p><div id="figure"></div><div id="compareTable">'+table(['Measure',...names],[...(!aligned?[['Actual dates',...windowDates]]:[]),...metrics.map(([label,k,fmt])=>[label,...bs.map(b=>fmt(b[k]))])])+'</div>'+compareNotes(runs,names,aligned)+'<p class="hint">All three use the same settings and fee per purchase. Each can select different stocks. The chart shows shared trading days. The table uses each full test period. Past results do not predict future returns.</p><h3>Inspect a strategy</h3><div id="inspectRuns">'+names.map((name,i)=>'<button onclick="compareDetails('+i+')">'+name+' ↗</button>').join('')+'</div>';
  if(aligned)pairDrivers(bs,names);
+ reportButton(runs,demo,Math.max(0,strategyOrder.indexOf(form.elements.strategy.value)));
  if(rows.length>1){chart(rows,names,false);$('plot').setAttribute('aria-label','Portfolio values for three strategies in CAD')}
  else $('figure').textContent='Too few shared trading dates to draw the chart.';
  report.scrollIntoView({block:'start'})
