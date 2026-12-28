@@ -7,7 +7,7 @@
 ![JavaScript](https://img.shields.io/badge/JavaScript-70553B)
 ![Docker](https://img.shields.io/badge/Docker-386787)
 
-**Which stocks explain the return gap between two strategies?** Portfolio Lab builds three portfolios from the same pool of up to 30 US and Canadian stocks. It tracks each portfolio in Canadian dollars and breaks down the difference in gains by stock and purchase fees.
+**Which stocks explain the return gap between two strategies?** Portfolio Lab builds three portfolios from the same pool of up to 30 US and Canadian stocks. It tracks each portfolio in Canadian dollars and breaks down the difference in gains by stock and trading fees.
 
 [Run locally](#try-it-locally) · [Python optimizer](backend/optimizer.py) · [Backtest](backend/backtesting.py) · [Strategy comparison](web/compare.js) · [Tests](#tests)
 
@@ -37,9 +37,15 @@ Choose the $10,000 example for a walkthrough using simulated prices. For histori
 
 - Browse the industry heatmap or search for an additional US or Canadian listing. The map uses unadjusted closing prices and may be delayed.
 - Compare minimum volatility, maximum Sharpe and maximum estimated return with per-stock, sector and holding-count limits.
-- Compare the resulting buy-and-hold portfolio against an equal split and Canadian-listed ETF proxies for US and Canadian equities. Inspect stock-level gain differences and purchase fees.
+- Compare the selected schedule against an equal split and Canadian-listed ETF proxies for US and Canadian equities. Inspect stock-level gain differences and trading fees.
 - Inspect volatility, drawdown, Sharpe, downside risk, correlations and the estimated efficient frontier.
 - Set a horizon and target for 10,000 bootstrap paths. Apply sector shocks or replay the 2008, 2020 or 2022 windows. Export the eight-page PDF for the selected strategy.
+
+## Walk-forward comparison
+
+Choose **Rebalancing frequency** and click **Run analysis**. **Performance** shows the selected schedule, its benchmarks and a **Rebalancing comparison**. **Holdings** shows closing balances, historical allocations, orders and turnover. The API at `/api/walk-forward` accepts the same inputs as `/api/analyze`. [The rolling engine](backend/walk_forward.py) screens once and uses shared adjusted CAD closes across all eligible stocks. The training and test boundaries move together in calendar months. Every fit excludes the execution close. Buy & Hold, monthly, quarterly and semiannual schedules start with identical weights. The equal-weight benchmark holds the initial stocks. The frontier, correlation matrix and stress tests use the opening stock selection.
+
+Each changed stock incurs a flat fee on each trading date, including initial buys and later sales. Turnover sums half the absolute weight changes after entry. The separate JSON download includes parameters, daily balances and trade history. The PDF covers the selected schedule. In the analysis JSON, costs and weights describe entry, transaction_cost sums all fees, and events contain subsequent trades as well as entry. The test is limited to ten years and the full history to twenty. The simulated preset lacks individual histories and cannot be refitted.
 
 ## How the calculation works
 
@@ -57,11 +63,11 @@ For each selected set of stocks, the [Python optimizer](backend/optimizer.py) fi
 
 ### How the backtest measures performance
 
-The backtest buys fractional positions at the first shared close after deducting initial trade fees. It holds through the last shared close without rebalancing. End dates are excluded. No taxes, spreads, slippage or exit charges are included. Strategy objectives describe the training period. Out-of-sample rankings may differ.
+The backtest buys fractional positions at the first shared close after deducting initial trade fees. Buy & Hold keeps those shares. Other schedules refit on earlier prices and trade at the first shared close on or after the scheduled date, before the final close. End dates are excluded. No taxes, spreads, slippage or exit charges are included. Strategy objectives describe the training period. Out-of-sample rankings may differ.
 
 ### Simulation and stress tests
 
-The simulation resamples daily portfolio returns independently with replacement, 21 draws per month. A short window may omit severe market regimes. Stress tests apply changes to the initial allocation after fees. Historical replay compares two closes using later-selected positions. Missing prices suppress portfolio totals. Current sectors and the candidate list can introduce survivorship bias. All scenarios are educational.
+The simulation deducts entry fees once and resamples daily portfolio returns net of later trading fees independently with replacement, 21 draws per month. A short window may omit severe market regimes. Stress tests apply changes to the initial allocation after fees. Historical replay compares two closes using later-selected positions. Missing prices suppress portfolio totals. Current sectors and the candidate list can introduce survivorship bias. All scenarios are educational.
 
 ## Architecture
 

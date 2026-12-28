@@ -8,8 +8,8 @@ function panel(i) {
     } = result,
     dest = $("panel");
   [
-    () => performanceView(m, dest),
-    () => holdingsView(b, dest),
+    () => performanceTabs(result, dest),
+    () => holdingTabs(b, dest),
     () => riskView(r, p, dest),
     () => frontierView(f, dest),
     () => simulationView(b, p, dest),
@@ -419,7 +419,7 @@ function drivers(left, right = null) {
     if (!b.attribution)
       return fail("Missing stock data. Open the new tab from launch.py.");
     if (
-      parts(b).length !== b.holdings ||
+      parts(b).length < b.holdings ||
       parts(b).some((x) => !Number.isFinite(x[1]))
     )
       return fail("Incomplete holdings data. Check the exported JSON.");
@@ -450,7 +450,7 @@ function drivers(left, right = null) {
     '<p class="hint">' +
     (right
       ? "Each bar shows the first strategy’s gain on a stock minus the second’s. A stock absent from a portfolio counts as zero."
-      : "Each bar shows the change in a holding’s CAD value before purchase fees. Points measure its share of the return on your starting amount.") +
+      : "Each bar shows a stock’s cumulative gain or loss while held, before trading fees. Points measure its share of the return on your starting amount.") +
     '</p><div class="atrList">' +
     rows
       .map(
@@ -474,7 +474,7 @@ function drivers(left, right = null) {
       signedCash(gross),
     ) +
     note(
-      right ? "Fee impact on difference" : "Purchase fees",
+      right ? "Fee impact on difference" : "Trading fees",
       signedCash(fees),
     ) +
     note(right ? "Net difference" : "Net gain or loss", signedCash(net)) +
@@ -572,9 +572,9 @@ function singleNotes(r, dest) {
         " of your initial holdings.",
     ) +
     note(
-      "Purchase fees",
+      "Trading fees",
       money(b.transaction_cost) +
-        " went to entry fees, or " +
+        " went to trading fees, or " +
         pct(b.transaction_cost / b.initial_investment) +
         " of your starting amount. The displayed return already includes these fees.",
     ) +
@@ -614,7 +614,7 @@ function singleNotes(r, dest) {
         ),
       )
       .join("") +
-    '</div><p class="hint">Equal weight splits the money across the same selected stocks. VFV and XIC track US and Canadian equities. All figures cover the full test.</p>';
+    '</div><p class="hint">Equal weight splits the money across the initial stocks and holds them. VFV and XIC track US and Canadian equities. All figures cover the full test.</p>';
 }
 function compareNotes(runs, names, aligned) {
   const bs = runs.map((r) => r.backtest),
@@ -684,14 +684,14 @@ function story(b, m) {
     money(b.final_value) +
     "</b> after " +
     money(b.transaction_cost) +
-    " in purchase fees. " +
+    " in trading fees. " +
     (Math.abs(gap) < 0.005
-      ? "The return matched an equal split across the same stocks."
+      ? "The return matched an equal split held from entry across the original stocks."
       : "That’s " +
         num(Math.abs(gap)) +
         " percentage points " +
         (gap < 0 ? "below" : "above") +
-        " an equal split across the same stocks.") +
+        " an equal split held from entry across the original stocks.") +
     " The largest fall from an earlier peak was " +
     pct(Math.abs(b.max_drawdown)) +
     ".</p>"

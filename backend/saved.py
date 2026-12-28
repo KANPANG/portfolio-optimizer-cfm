@@ -54,6 +54,8 @@ def validate_plan(req):
     ):
         raise ValueError("Use a name with 1 to 60 printable characters.")
     data = req.get("parameters")
+    if isinstance(data, dict):
+        data = {"frequency": "Hold", **data}
     if not isinstance(data, dict) or set(data) != set(Analysis.model_fields):
         raise ValueError("Choose a complete Portfolio Lab settings file.")
     try:

@@ -5,7 +5,7 @@ function render(r, label) {
   const b = r.backtest,
     p = r.parameters;
   $("report").innerHTML =
-    `<div class="row"><small class="tag">${esc(label)} · CAD</small><button class="green" onclick="form.scrollIntoView({block:'start'})">Edit settings ↗</button></div><h3>${esc(labels[p.strategy])}</h3><small>${money(p.investment)} · ${esc(b.portfolio_values[0].date)} — ${esc(b.portfolio_values.at(-1).date)}</small>` +
+    `<div class="row"><small class="tag">${esc(label)} · CAD</small><button class="green" onclick="form.scrollIntoView({block:'start'})">Edit settings ↗</button></div><h3>${esc(labels[p.strategy])} · ${esc(scheduleName(p))}</h3><small>${money(p.investment)} · ${esc(b.portfolio_values[0].date)} — ${esc(b.portfolio_values.at(-1).date)}</small>` +
     story(b, r.benchmark) +
     stats([
       ["Final value", money(b.final_value)],
@@ -18,11 +18,11 @@ function render(r, label) {
       ["Max drawdown", pct(b.max_drawdown), "red"],
       ["Sharpe", num(b.sharpe_ratio)],
     ]) +
-    '<details><summary>How do I read these numbers?</summary><p>Total return measures the change from the starting amount after purchase fees. Volatility measures how much daily returns varied, expressed on a yearly scale. Drawdown is the largest drop from an earlier peak. Sharpe compares return above a reference rate with the size of the swings.</p><p>Holdings shows where the money went. Risk explores losses. Frontier shows the trade-offs estimated before the test. Screening explains which stocks qualified.</p></details><nav id="views"></nav><div id="panel"></div><div id="actions" class="row"><small>' +
+    '<details><summary>How do I read these numbers?</summary><p>Total return measures the change from the starting amount after trading fees. Volatility measures how much daily returns varied, expressed on a yearly scale. Drawdown is the largest drop from an earlier peak. Sharpe compares return above a reference rate with the size of the swings.</p><p>Holdings shows where the money went. Risk explores losses. Frontier shows the trade-offs estimated before the test. Screening explains which stocks qualified.</p></details><nav id="views"></nav><div id="panel"></div><div id="actions" class="row"><small>' +
     (label.startsWith("SIMULATED")
       ? "Simulated prices"
       : "Historical simulation") +
-    ' · Initial buy fees only</small><button id="save">Export JSON ↓</button></div>';
+    ' · Trading fees included</small><button id="save">Export JSON ↓</button></div>';
   reportButton(
     comparison?.runs.includes(r) ? comparison.runs : [r],
     label.startsWith("SIMULATED"),
@@ -61,9 +61,9 @@ function render(r, label) {
   $("views").firstChild.click();
 }
 const defs = {
-  "Final value": "Portfolio value at the end of the test, after entry fees.",
+  "Final value": "Portfolio value at the end of the test, after trading fees.",
   "Total return":
-    "Change in value relative to the starting amount, including entry fees.",
+    "Change in value relative to the starting amount, including trading fees.",
   "Annual volatility":
     "Daily return variability scaled to a year. Larger numbers mean wider swings.",
   "Max drawdown":
@@ -161,7 +161,7 @@ function holdingsView(b, dest) {
       ["Invested", money(b.costs.total_invested)],
       ["Cash", money(b.costs.remaining_cash)],
     ]) +
-    '<div class="dashHead"><h3>Sector allocation</h3><button id="allPos">All holdings ↗</button></div><div class="alloc"><div class="ring"><svg viewBox="0 0 200 200" aria-label="Initial sector weights">' +
+    '<div class="dashHead"><h3>Sector allocation</h3><button id="allPos">All holdings ↗</button></div><div class="alloc"><div class="ring"><svg viewBox="0 0 200 200" aria-label="Sector weights">' +
     ring +
     '</svg><div id="ringLabel"></div></div><div id="allocKey">' +
     sectors
@@ -200,7 +200,7 @@ function holdingsView(b, dest) {
       .querySelectorAll("button[data-slice]")
       .forEach((el, k) => el.setAttribute("aria-pressed", j === k));
     $("posRows").innerHTML = table(
-      ["Symbol", "Sector", "Weight", "Initial CAD"],
+      ["Symbol", "Sector", "Weight", b.asOf ? "Value CAD" : "Initial CAD"],
       positions
         .filter(([k]) => j < 0 || sector(k) === sectors[j][0])
         .map(([k, x]) => [
@@ -257,7 +257,7 @@ function riskView(r, p, dest) {
           "<section><small>" + name + "</small>" + stats(data) + "</section>",
       )
       .join("") +
-    '</div><div class="dashHead"><h3>Return correlations</h3><small class="rangeKey">−1 &nbsp; <i></i> &nbsp; +1</small></div><p class="hint" id="pairText">Green indicates returns moving together. Red indicates opposite movement. Select a cell for details.</p><div class="scroll matrix"><table><thead><tr><th>Stock</th>' +
+    '</div><div class="dashHead"><h3>Return correlations · initial stocks</h3><small class="rangeKey">−1 &nbsp; <i></i> &nbsp; +1</small></div><p class="hint" id="pairText">Green indicates returns moving together. Red indicates opposite movement. Select a cell for details.</p><div class="scroll matrix"><table><thead><tr><th>Stock</th>' +
     keys.map((k) => "<th>" + esc(k) + "</th>").join("") +
     "</tr></thead><tbody>" +
     keys
@@ -399,7 +399,7 @@ function performanceView(m, dest) {
   const keys = m.summary.map((x) => x.name),
     dates = m.values;
   dest.innerHTML =
-    '<div class="dashHead"><h3>Portfolio performance</h3><div class="switcher" id="zoom"></div></div><div id="figure"></div><p class="hint">The chart range changes the view only. The table and headline figures cover the full test, including initial purchase fees.</p>' +
+    '<div class="dashHead"><h3>Portfolio performance</h3><div class="switcher" id="zoom"></div></div><div id="figure"></div><p class="hint">The chart range changes the view only. The table and headline figures cover the full test, including trading fees.</p>' +
     table(
       [
         "Benchmark",
@@ -418,7 +418,7 @@ function performanceView(m, dest) {
         num(x["Max Drawdown (%)"]),
       ]),
     ) +
-    '<p class="hint">Equal weight splits the same holdings evenly. VFV and XIC represent US and Canadian equities.</p>';
+    '<p class="hint">Equal weight buys the initial stocks in equal proportions and holds them. VFV and XIC represent US and Canadian equities.</p>';
   const end = new Date(dates.at(-1).date);
   for (const months of [1, 3, 6, 12, 0]) {
     const d = new Date(end);
@@ -447,7 +447,7 @@ function performanceView(m, dest) {
 }
 function frontierView(f, dest) {
   dest.innerHTML =
-    '<h3>Efficient frontier</h3><p class="hint">Training estimates for the selected stocks. Moving right increases annual volatility. Height shows estimated annual return.</p><div id="landmarks" class="switcher"></div><div id="figure"></div><div id="weightsHere"></div>';
+    '<h3>Efficient frontier</h3><p class="hint">Training estimates for the initial stocks. Moving right increases annual volatility. Height shows estimated annual return.</p><div id="landmarks" class="switcher"></div><div id="figure"></div><div id="weightsHere"></div>';
   if (!f.length) {
     $("figure").textContent = result.frontier_warning || "No feasible curve.";
     return;
