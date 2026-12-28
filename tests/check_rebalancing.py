@@ -48,7 +48,7 @@ with sync_playwright() as pw:
     with p.expect_download() as dl:
         p.click("#wfExport")
     data = json.load(open(dl.value.path()))
-    assert len(data["runs"]) == 4
+    assert len(data["runs"]) == 5
     assert data["runs"]["Monthly"]["values"][-1] == p.evaluate(
         "result.backtest.final_value"
     )
@@ -79,6 +79,18 @@ with sync_playwright() as pw:
     p.click("#run")
     p.wait_for_selector("#views")
     assert p.evaluate("result.backtest.events.length") == 2
+    p.select_option('[name="frequency"]', "Smart")
+    p.fill('[name="drift_threshold"]',"4")
+    p.click("#run")
+    p.wait_for_selector("#views")
+    assert p.evaluate("result.parameters.drift_threshold===0.04")
+    view("Holdings")
+    sub("Trade history")
+    assert "11 monthly reviews" in p.inner_text("#panel")
+    with p.expect_download() as dl:
+        p.click("#pdfTop")
+    with fitz.open(dl.value.path(), filetype="pdf") as doc:
+        assert "Smart monthly review" in doc[5].get_text()
     assert not errors, errors
     browser.close()
     print("PASS integrated rebalancing")

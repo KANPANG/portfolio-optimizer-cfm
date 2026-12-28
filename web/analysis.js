@@ -20,7 +20,7 @@ function panel(i) {
   enrich($("report"));
 }
 function chart(rows, keys, front) {
-  const colors = ["var(--accent)", "var(--eq)", "var(--us)", "var(--ca)"],
+  const colors = ["var(--accent)", "var(--eq)", "var(--us)", "var(--ca)", "#73ac92"],
     all = rows.flatMap((x) => keys.map((k) => x[k])),
     min = Math.min(...all),
     max = Math.max(...all),

@@ -52,9 +52,9 @@ async function planRequest(body) {
       )
     )
       return;
-    const q = {frequency:"Hold", ...item.parameters};
+    const q = {...smartDefaults, frequency:"Hold", ...item.parameters};
     for (const [key, value] of Object.entries(q)) {
-      const percentage = fields.some(([k, t]) => k === key && t.includes("%"));
+      const percentage = smartPercent.includes(key) || fields.some(([k, t]) => k === key && t.includes("%"));
       form.elements.namedItem(key).value =
         key === "tickers"
           ? value.join(", ")
@@ -64,6 +64,7 @@ async function planRequest(body) {
     }
     invalidate();
     describe();
+    showRules();
     stockSummary();
     dialog.close();
     $("report").innerHTML =

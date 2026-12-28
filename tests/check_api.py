@@ -95,6 +95,34 @@ if __name__ == "__main__":
                 self.assertAlmostEqual(sum(a["ending"] for a in b["attribution"].values()),b["final_value"])
             self.post("analyze",{"frequency":"unsupported"},422)
 
+        def test_smart_rules(self):
+            from smart import review
+            from main import Analysis
+            q=Analysis(tickers=["A","B","C"],min_holdings=2,max_holdings=3,
+                       max_weight=0.8,max_sector_weight=0.7)
+            sectors={"A":"Banks","B":"Banks","C":"Tech"}
+            def check(old,target,fee=10,**overrides):
+                return review(np.array(old,dtype=float),np.array(target),fee,
+                              q.model_copy(update=overrides),list(sectors),sectors)
+            old=[4000,2000,4000]
+            after,delta,fees,info=check(old,[.41,.19,.40])
+            self.assertEqual(fees,0)
+            self.assertIn("Within",info["reason"])
+            after,delta,fees,info=check(old,[.1,.2,.7])
+            self.assertGreater(fees,0)
+            self.assertAlmostEqual(after.sum()+fees,10000)
+            self.assertLessEqual(abs(after/after.sum()-np.array(old)/10000).sum()/2,.2000001)
+            self.assertTrue(all(abs(v)>=99.99999 for v in delta if abs(v)>1e-7))
+            after,_,fees,info=check([4500,2600,2900],[.44,.26,.30])
+            self.assertEqual(info["alerts"],["Banks"])
+            self.assertLessEqual(after[:2].sum()/after.sum(),.7000001)
+            after,_,fees,info=check([4500,2600,2900],[.44,.26,.30],min_trade=8000)
+            self.assertEqual(info["remaining"],["Banks"])
+            self.assertEqual(fees,0)
+            self.assertEqual(check(old,[.35,.25,.4],fee_penalty=100)[2],0)
+            self.assertGreater(check(old,[.35,.25,.4],fee_penalty=0)[2],0)
+            self.post("analyze",{"frequency":"Smart","turnover_limit":0},422)
+
         def test_walk_accounting(self):
             from walk_forward import simulate
             dates = pd.bdate_range("2025-01-01", periods=4)

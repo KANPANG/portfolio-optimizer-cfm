@@ -613,6 +613,8 @@ function printLab(runs, demo, focus) {
     ink,
     12,
   );
+  if(p.frequency==="Smart")
+    para(687,"Smart monthly review / "+num(p.drift_threshold*100)+" pp drift / "+money(p.min_trade)+" minimum / "+pct(p.turnover_limit)+" turnover cap / "+num(p.fee_penalty)+"x fees",muted,10);
   para(
     717,
     "Educational simulation only. Past results do not predict future returns. This report does not provide investment advice.",
