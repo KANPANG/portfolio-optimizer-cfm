@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 
+from smart import review
 from history_cache import snapshot
 from market_data import get_stock_prices
 from optimizer import optimize_portfolio
@@ -10,7 +11,7 @@ from screening import screen_stocks
 from sector_data import get_sector_map
 from transaction_costs import to_cents, calculate_transaction_costs
 
-INTERVALS = {"Hold": 0, "Monthly": 1, "Quarterly": 3, "Semiannual": 6}
+INTERVALS = {"Hold": 0, "Monthly": 1, "Quarterly": 3, "Semiannual": 6, "Smart": 1}
 
 
 def allocate(current, capital, weights, fee):
@@ -73,7 +74,7 @@ def schedule(q, prices, sectors, dates, step=1, initial_metrics=None):
     return targets
 
 
-def simulate(test, targets, interval, initial, fee):
+def simulate(test, targets, interval, initial, fee, smart=None, sectors=None):
     shares = np.zeros(test.shape[1])
     previous = np.zeros(test.shape[1])
     gains = np.zeros(test.shape[1])
@@ -86,7 +87,14 @@ def simulate(test, targets, interval, initial, fee):
         if i in targets:
             month, first, last, weights = targets[i]
             if not month or (interval and month % interval == 0):
-                after, delta, cost = allocate(current, nav, weights, fee)
+                decision = {}
+                if i and smart is not None:
+                    after, delta, cost, decision = review(
+                        current, weights, fee, smart, test.columns, sectors
+                    )
+                    weights = after / (nav - cost)
+                else:
+                    after, delta, cost = allocate(current, nav, weights, fee)
                 shares = after / row
                 orders = [
                     dict(symbol=t, change=d, before=c / nav, target=w)
@@ -102,6 +110,7 @@ def simulate(test, targets, interval, initial, fee):
                         after=nav - cost,
                         fees=cost,
                         orders=orders,
+                        **decision,
                         positions={t: a for t, a in zip(test.columns, after) if a > 0},
                         turnover=0 if not i else abs(weights - current / nav).sum() / 2,
                     )
@@ -165,11 +174,27 @@ def engine(q, compare=False):
     fee = to_cents(q.fee_per_trade) / 100
     initial = to_cents(q.investment) / 100
     if not compare:
-        run = simulate(test, targets, INTERVALS[q.frequency], initial, fee)
+        run = simulate(
+            test,
+            targets,
+            INTERVALS[q.frequency],
+            initial,
+            fee,
+            q if q.frequency == "Smart" else None,
+            sectors,
+        )
         train = prices.loc[prices.index < pd.Timestamp(q.train_end)]
         return report(q, run, train, test, sectors, screen, initial, fee, metrics)
     runs = {
-        name: simulate(test, targets, interval, initial, fee)
+        name: simulate(
+            test,
+            targets,
+            interval,
+            initial,
+            fee,
+            q if name == "Smart" else None,
+            sectors,
+        )
         for name, interval in INTERVALS.items()
     }
     return dict(

@@ -77,7 +77,11 @@ class PortfolioRequest(Window):
 
 
 class Analysis(Symbols):
-    frequency: Literal["Hold", "Monthly", "Quarterly", "Semiannual"] = "Hold"
+    frequency: Literal["Hold", "Monthly", "Quarterly", "Semiannual", "Smart"] = "Hold"
+    drift_threshold: float = Field(0.03, ge=0, le=1)
+    min_trade: float = Field(100, ge=0, le=1e12)
+    turnover_limit: float = Field(0.20, gt=0, le=1)
+    fee_penalty: float = Field(1, ge=0, le=100)
     train_start: date = date(2023, 10, 1)
     train_end: date = date(2025, 10, 1)
     test_start: date = date(2025, 10, 1)
@@ -194,7 +198,18 @@ def optimize(request: PortfolioRequest):
 
 
 def analyze_run(q, part):
-    args = q.model_dump(mode="json", exclude={"num_points", "confidence", "frequency"})
+    args = q.model_dump(
+        mode="json",
+        exclude={
+            "num_points",
+            "confidence",
+            "frequency",
+            "drift_threshold",
+            "min_trade",
+            "turnover_limit",
+            "fee_penalty",
+        },
+    )
     r = run_backtest(**args, training_only=True) if part == "frontier" else engine(q)
     answer = {
         "currency": "CAD",

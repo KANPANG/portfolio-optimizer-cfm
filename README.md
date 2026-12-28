@@ -43,9 +43,15 @@ Choose the $10,000 example for a walkthrough using simulated prices. For histori
 
 ## Walk-forward comparison
 
-Choose **Rebalancing frequency** and click **Run analysis**. **Performance** shows the selected schedule, its benchmarks and a **Rebalancing comparison**. **Holdings** shows closing balances, historical allocations, orders and turnover. The API at `/api/walk-forward` accepts the same inputs as `/api/analyze`. [The rolling engine](backend/walk_forward.py) screens once and uses shared adjusted CAD closes across all eligible stocks. The training and test boundaries move together in calendar months. Every fit excludes the execution close. Buy & Hold, monthly, quarterly and semiannual schedules start with identical weights. The equal-weight benchmark holds the initial stocks. The frontier, correlation matrix and stress tests use the opening stock selection.
+Choose **Rebalancing frequency** and click **Run analysis**. **Performance** shows the selected schedule, its benchmarks and a **Rebalancing comparison**. **Holdings** shows closing balances, historical allocations, orders and turnover. The API at `/api/walk-forward` accepts the same inputs as `/api/analyze`. [The rolling engine](backend/walk_forward.py) screens once and uses shared adjusted CAD closes across all eligible stocks. The training and test boundaries move together in calendar months. Every fit excludes the execution close. Buy & Hold, monthly, quarterly, semiannual and Smart schedules start with identical weights. The equal-weight benchmark holds the initial stocks. The frontier, correlation matrix and stress tests use the opening stock selection.
 
 Each changed stock incurs a flat fee on each trading date, including initial buys and later sales. Turnover sums half the absolute weight changes after entry. The separate JSON download includes parameters, daily balances and trade history. The PDF covers the selected schedule. In the analysis JSON, costs and weights describe entry, transaction_cost sums all fees, and events contain subsequent trades as well as entry. The test is limited to ten years and the full history to twenty. The simulated preset lacks individual histories and cannot be refitted.
+
+### Smart Rebalancing
+
+Select **Smart Rebalancing** and open **Smart rules**. Every month the model refits the target. It checks whether any stock differs from target by at least 3 percentage points or a stock or sector exceeds its cap. The default minimum order is CAD 100 and one-way turnover is limited to 20% per review. Entry uses the original optimizer. The trade ledger includes skipped reviews and unresolved breaches.
+
+[The mixed-integer model](backend/smart.py) minimizes half the absolute dollar gaps to the new target plus a configurable multiple of order fees (default 1×). Actual fees are charged once even if the penalty is zero. Orders must be self-financing and satisfy the allocation, sector and holding-count limits. Orders have a one-cent floor. Infeasible reviews, solver limits and failed verification keep the prior shares. Check **Holdings → Trade history** for details. We assume sizing and execution at the same close, which may be optimistic. Exposure can drift between reviews. No improvement in returns or fees is guaranteed.
 
 ## How the calculation works
 

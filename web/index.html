@@ -40,7 +40,15 @@
 <div class="grid"><form id="params"><div class="row"><small>Your settings</small><button type="reset">Reset</button></div>
 <label>Virtual starting amount · CAD<input type="number" required min=".01" step=".01" name="investment" value="10000"></label>
 <label>Strategy<select name="strategy"><option value="max_sharpe">Maximum Sharpe</option><option value="min_volatility">Minimum volatility</option><option value="max_return">Maximum return</option></select></label>
-<p class="hint" id="description"></p><label>Rebalancing frequency<select name="frequency"><option value="Hold">Buy &amp; Hold</option><option>Monthly</option><option>Quarterly</option><option value="Semiannual">Semi-annually</option></select></label>
+<p class="hint" id="description"></p><label>Rebalancing frequency<select name="frequency"><option value="Hold">Buy &amp; Hold</option><option>Monthly</option><option>Quarterly</option><option value="Semiannual">Semi-annually</option><option value="Smart">Smart Rebalancing</option></select></label>
+<details id="smartRules"><summary>Smart rules · monthly review</summary>
+<p class="hint">Review when any stock differs from its new target by the threshold or a stock or sector exceeds its cap. Rules apply after entry and also to Smart in comparisons.</p>
+<div class="pair">
+<label>Drift · pp<input type="number" name="drift_threshold" value="3" min="0" max="100" step="0.01" required></label>
+<label>Min trade · CAD<input type="number" name="min_trade" value="100" min="0" step="0.01" required></label>
+<label>Turnover cap %<input type="number" name="turnover_limit" value="20" min="0.01" max="100" step="0.01" required></label>
+<label>Fee penalty ×<input type="number" name="fee_penalty" value="1" min="0" max="100" step="0.01" required></label>
+</div><p class="hint">pp = percentage points. Higher penalties discourage extra orders. A zero penalty still charges your fee per trade. Unfunded or infeasible trades are skipped.</p></details>
 <textarea hidden style="display:none" name="tickers">AAPL, MSFT, NVDA, AMD, AVGO, SHOP.TO, RY.TO, TD.TO, BMO.TO, BNS.TO, JPM, GS, GOOGL, META, NFLX, AMZN, WMT, COST, MCD, KO, ENB.TO, CNQ.TO, SU.TO, XOM, JNJ, PFE, UNH, CAT, UPS, CNR.TO</textarea><button type="button" id="pick" onclick="openStocks()">Choose stocks <span id="selectedN"></span></button><p id="stockPreview"></p>
 <details><summary>Training &amp; backtest dates</summary><div id="dates"></div><small>End dates excluded.</small></details>
 <details><summary>Holdings, sectors &amp; fees</summary><div id="limits" class="pair"></div></details>

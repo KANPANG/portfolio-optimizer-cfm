@@ -48,6 +48,11 @@ for (const [k, t] of fields)
     "beforeend",
     `<label>${t}<input type="number" required name="${k}" step="${k.includes("holdings") || k === "num_points" ? 1 : 0.01}" min="0" value="${t.includes("%") ? defaults[k] * 100 : defaults[k]}"></label>`,
   );
+const smartDefaults = {drift_threshold:0.03,min_trade:100,turnover_limit:0.2,fee_penalty:1};
+const smartPercent = ["drift_threshold","turnover_limit"];
+function showRules(){ $("smartRules").open = form.elements.frequency.value==="Smart"; }
+form.elements.frequency.addEventListener("change",showRules);
+form.addEventListener("reset",()=>setTimeout(showRules,0));
 function payload(o, screen) {
   o.tickers = o.tickers
     .trim()
@@ -68,6 +73,8 @@ function payload(o, screen) {
     };
   for (const [k, t] of fields)
     o[k] = Number(o[k]) / (t.includes("%") ? 100 : 1);
+  for(const key of Object.keys(smartDefaults))
+    o[key]=Number(o[key])/(smartPercent.includes(key)?100:1);
   o.investment = Number(o.investment);
   if (o.min_holdings > o.tickers.length)
     throw Error(

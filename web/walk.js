@@ -16,7 +16,8 @@ function walkView(report, dest) {
         : '<button id="wfRun">Compare schedules →</button><div id="wfOut" aria-live="polite"></div>'
     }
     <details><summary>How the comparison works</summary>
-    <p>All four schedules start together. Hold keeps its initial shares. Rolling schedules shift the training dates by one, three or six calendar months at a time and fit new weights using only earlier closes. Orders execute at the first shared close on or after each scheduled date, before the final close.</p>
+    <p>All five schedules start together. Hold keeps its initial shares. Rolling schedules shift the training dates by one, three or six calendar months at a time and fit new weights using only earlier closes. Orders execute at the first shared close on or after each scheduled date, before the final close.</p>
+    <p>Smart checks monthly for a ${num(p.drift_threshold * 100)} percentage point gap or exposure breach. Orders must meet ${money(p.min_trade)} and one-way turnover cannot exceed ${pct(p.turnover_limit)} per review. The fee penalty is ${num(p.fee_penalty)}×. Reviews assume sizing and execution at the same close. Caps can remain breached if trades are skipped.</p>
     <p>Each changed stock incurs one fee, including sales and small adjustments. Turnover is half the sum of absolute weight changes, accumulated after entry. Drawdown includes entry fees. Fractional shares are allowed. Taxes, spreads and slippage are excluded.</p>
     <p>We screen once and use dates shared by all eligible stocks. The selected schedule drives the main report and PDF. Today's candidates and sector labels can bias results.</p></details>
     </section>`;
@@ -119,12 +120,12 @@ function walkResults(data, out) {
         ];
       }),
     )}
-    <div class="row"><small>All four schedules and orders</small><button id="wfExport">Download JSON ↓</button></div>
+    <div class="row"><small>All five schedules and orders</small><button id="wfExport">Download JSON ↓</button></div>
     `;
   chart(rows, names, false);
   $("plot").setAttribute(
     "aria-label",
-    "Hold, monthly, quarterly and semiannual portfolio values in CAD",
+    "Hold, monthly, quarterly, semiannual and smart portfolio values in CAD",
   );
   $("wfExport").onclick = () => {
     const a = document.createElement("a");
@@ -179,7 +180,10 @@ function performanceTabs(r, dest) {
             ["Trading fees", money(b.transaction_cost)],
             ["Orders", b.events.reduce((n, e) => n + e.orders.length, 0)],
             ["Turnover", pct(b.turnover)],
-            ["Rebalances", b.events.length - 1],
+            [
+              "Rebalances",
+              b.events.slice(1).filter((e) => e.orders.length).length,
+            ],
           ]),
         );
     },
@@ -231,7 +235,7 @@ function holdingTabs(b, dest) {
       ),
     "Historical holdings": (out) => {
       out.innerHTML =
-        '<label>After trading on<select id="asOf"></select></label><div></div>';
+        '<label>Allocation on<select id="asOf"></select></label><div></div>';
       const select = $("asOf");
       b.events.forEach((e, i) => select.add(new Option(e.date, i)));
       select.onchange = () => {
@@ -247,22 +251,35 @@ function holdingTabs(b, dest) {
     },
     "Trade history": (out) => {
       out.innerHTML = '<div id="wfEvents"></div>';
+      if (b.frequency === "Smart") {
+        const reviews = b.events.slice(1);
+        const unresolved = reviews.filter((e) => e.remaining.length);
+        out.insertAdjacentHTML(
+          "afterbegin",
+          `<p>${reviews.length} monthly reviews · ${reviews.filter((e) => !e.orders.length).length} skipped · ${unresolved.length} reviews ended above a cap</p>`,
+        );
+      }
       $("wfEvents").innerHTML = b.events
         .map(
           (e, i) =>
-            `<details><summary>${esc(e.date)} · ${i ? "Rebalance" : "Entry"} · ${e.orders.length} orders · ${money(e.fees)} fees</summary>
+            `<details><summary>${esc(e.date)} · ${i ? (e.orders.length ? "Rebalance" : "Skipped") : "Entry"} · ${e.orders.length} orders · ${money(e.fees)} fees</summary>
+        ${e.reason ? `<p>${esc(e.reason)} Largest target gap · ${num(e.drift * 100)} pp. ${e.alerts.length ? "Above cap before review · " + esc(e.alerts.join(", ")) : ""} ${e.remaining.length ? "Still above cap · " + esc(e.remaining.join(", ")) : ""}</p>` : ""}
         <p>Training closes · ${esc(e.train_first)} – ${esc(e.train_last)}<br>
         Before fees ${money(e.before)} · After fees ${money(e.after)} · Turnover ${pct(e.turnover)}</p>
-        ${table(
-          ["Stock", "Order", "Trade CAD", "Prior weight", "Target"],
-          e.orders.map((o) => [
-            o.symbol,
-            o.change > 0 ? "Buy" : "Sell",
-            money(Math.abs(o.change)),
-            pct(o.before),
-            pct(o.target),
-          ]),
-        )}
+        ${
+          !e.orders.length
+            ? ""
+            : table(
+                ["Stock", "Order", "Trade CAD", "Prior weight", "After trade"],
+                e.orders.map((o) => [
+                  o.symbol,
+                  o.change > 0 ? "Buy" : "Sell",
+                  money(Math.abs(o.change)),
+                  pct(o.before),
+                  pct(o.target),
+                ]),
+              )
+        }
         </details>`,
         )
         .join("");
