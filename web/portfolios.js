@@ -52,7 +52,7 @@ async function planRequest(body) {
       )
     )
       return;
-    const q = item.parameters;
+    const q = {frequency:"Hold", ...item.parameters};
     for (const [key, value] of Object.entries(q)) {
       const percentage = fields.some(([k, t]) => k === key && t.includes("%"));
       form.elements.namedItem(key).value =
@@ -70,7 +70,7 @@ async function planRequest(body) {
       "<small>LOADED PORTFOLIO</small><h3>" +
       esc(item.name) +
       "</h3><p>" +
-      esc(labels[q.strategy]) +
+      esc(labels[q.strategy]) + " · " + esc(scheduleName(q)) +
       " · " +
       money(q.investment) +
       " CAD · " +
@@ -107,7 +107,7 @@ async function planRequest(body) {
         "<b>" +
         esc(item.name) +
         "</b><small>" +
-        esc(labels[q.strategy]) +
+        esc(labels[q.strategy]) + " · " + esc(scheduleName(q)) +
         " · " +
         money(q.investment) +
         " CAD · " +

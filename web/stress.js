@@ -1,5 +1,5 @@
 function stressView(b, p, dest) {
-  const holdings = Object.entries(b.attribution || {}).map(([ticker, a]) => ({
+  const holdings = Object.entries(b.attribution || {}).filter(([,x])=>x.initial>0).map(([ticker, a]) => ({
     ticker,
     value: a.initial,
     sector:
@@ -7,7 +7,7 @@ function stressView(b, p, dest) {
         ? tags.get(ticker)?.[0]
         : b.sectors[ticker]) || "Unclassified",
   }));
-  const base = p.investment - b.transaction_cost,
+  const base = p.investment - (b.entry_fee ?? b.transaction_cost),
     invested = holdings.reduce((s, h) => s + h.value, 0);
   if (
     !holdings.length ||
@@ -24,7 +24,7 @@ function stressView(b, p, dest) {
     examples = sectors.map(initialShock);
   const demo = source.includes("SIMULATED");
   dest.innerHTML = `<section id="stress"><h3>Stress test</h3><p>How much would your starting portfolio be worth after a market shock?</p>
- <small>${demo ? "Example allocation" : "Initial allocation"} · ${money(base)} CAD after ${money(b.transaction_cost)} in fees · ${holdings.length} stocks · ${sectors.length} sectors</small>
+ <small>${demo ? "Example allocation" : "Initial allocation"} · ${money(base)} CAD after ${money((b.entry_fee ?? b.transaction_cost))} in fees · ${holdings.length} stocks · ${sectors.length} sectors</small>
  <div class="stModes"><button type="button" aria-pressed="true">Sector shocks</button><button type="button" aria-pressed="false">Historical replay</button></div>
  <div id="stSetup"></div><div id="stResults" aria-live="polite"></div>
  <details><summary>How to read this test</summary><p>Both tests use your initial positions after purchase fees. Cash stays unchanged. Each sector’s contribution is the sum of its stocks’ changes in CAD. Recovery measures the gain required to return to the pre-shock balance. No additional fees, trades, deposits or taxes are modeled.</p>

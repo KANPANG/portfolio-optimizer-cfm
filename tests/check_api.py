@@ -45,6 +45,68 @@ if __name__ == "__main__":
     client = TestClient(app)
 
     class Api(unittest.TestCase):
+        def test_no_future_prices(self):
+            from walk_forward import schedule
+            from main import Analysis
+            from unittest.mock import patch
+            q = Analysis(train_end="2025-09-01")
+            dates = pd.bdate_range(q.train_start, q.test_end, inclusive="left")
+            prices = pd.DataFrame({"A": np.arange(len(dates)) + 1.}, index=dates)
+            test_dates = dates[dates >= pd.Timestamp(q.test_start)]
+            with patch("walk_forward.fit", side_effect=lambda q, p, s, metrics: p.sum().to_numpy()):
+                first = schedule(q, prices, {}, test_dates)
+                prices.loc["2025-10-01":] *= 100
+                changed = schedule(q, prices, {}, test_dates)
+            self.assertEqual(first[0][3][0], changed[0][3][0])
+            feb = next(i for i, t in first.items() if t[0] == 4)
+            self.assertEqual(str(test_dates[feb].date()), "2026-02-02")
+            self.assertLess(first[feb][2], pd.Timestamp("2026-01-01"))
+            self.assertNotEqual(first[feb][3][0], changed[feb][3][0])
+
+        def test_walk_forward(self):
+            for strategy in ("max_sharpe", "min_volatility", "max_return"):
+                data = self.post("walk-forward", {"strategy": strategy})
+                runs = data["runs"]
+                for name, periods in (("Hold", 1), ("Monthly", 12), ("Quarterly", 4), ("Semiannual", 2)):
+                    r = runs[name]
+                    self.assertEqual(len(r["events"]), periods)
+                    self.assertEqual(len(data["dates"]), len(r["values"]))
+                    self.assertEqual(r["values"][:20], runs["Hold"]["values"][:20])
+                    self.assertAlmostEqual(r["fees"], sum(e["fees"] for e in r["events"]))
+                    for i, e in enumerate(r["events"]):
+                        self.assertLess(e["train_last"], e["date"])
+                        self.assertAlmostEqual(e["fees"], 9.99 * len(e["orders"]))
+                        self.assertAlmostEqual(e["before"] - e["fees"], e["after"])
+                        self.assertAlmostEqual(sum(o["change"] for o in e["orders"]),
+                                               -e["fees"] if i else e["after"], places=5)
+            self.post("walk-forward", {"investment": 10}, 400)
+            self.post("walk-forward", {"test_end": "2040-01-01"}, 400)
+
+        def test_integrated_schedules(self):
+            q = {"investment":10000, "strategy":"max_return"}
+            runs = self.post("walk-forward", q)["runs"]
+            for name, expected in runs.items():
+                result = self.post("analyze", dict(q, frequency=name))
+                b = result["backtest"]
+                self.assertEqual([d["value"] for d in b["portfolio_values"]], expected["values"])
+                self.assertAlmostEqual(b["max_drawdown"],result["risk"]["max_drawdown"])
+                self.assertAlmostEqual(sum(a["gain"] for a in b["attribution"].values())-b["transaction_cost"],b["profit_loss"])
+                self.assertAlmostEqual(b["sharpe_ratio"],result["benchmark"]["summary"][0]["Sharpe"])
+                self.assertAlmostEqual(sum(a["ending"] for a in b["attribution"].values()),b["final_value"])
+            self.post("analyze",{"frequency":"unsupported"},422)
+
+        def test_walk_accounting(self):
+            from walk_forward import simulate
+            dates = pd.bdate_range("2025-01-01", periods=4)
+            test = pd.DataFrame({"A": [10, 20, 20, 20], "B": [10, 10, 10, 20]}, index=dates)
+            targets = {i: (i, dates[0], dates[0], np.array(w)) for i, w in
+                       enumerate(([1., 0.], [0., 1.], [0., 1.]))}
+            r = simulate(test, targets, 1, 100, 1)
+            self.assertEqual(r["values"], [99, 196, 196, 392])
+            self.assertEqual(r["fees"], 3)
+            self.assertEqual(r["turnover"], 1)
+            self.assertEqual(simulate(test, targets, 0, 100, 0)["values"][-1], 200)
+
         def post(self, path, data=None, status=200):
             response = client.post("/" + path, json=data or {})
             self.assertEqual(response.status_code, status, response.text[:300])
@@ -52,7 +114,7 @@ if __name__ == "__main__":
 
         def test_routes(self):
             self.assertEqual(client.get("/").status_code, 200)
-            self.assertEqual(len(client.get("/openapi.json").json()["paths"]), 8)
+            self.assertEqual(len(client.get("/openapi.json").json()["paths"]), 9)
             for part in ("risk", "benchmark", "frontier", "backtest"):
                 self.assertIn(part, self.post(part))
 

@@ -40,7 +40,7 @@ function printLab(runs, demo, focus) {
     m = r.benchmark,
     risk = r.risk,
     vals = b.portfolio_values,
-    name = labels[p.strategy],
+    name = labels[p.strategy] + " / " + scheduleName(p),
     period = (v) => v[0].date + "  /  " + v.at(-1).date,
     dates = period(vals);
   const date = new Date().toLocaleDateString("en-CA", {
@@ -224,7 +224,7 @@ function printLab(runs, demo, focus) {
       " holdings",
     true,
   );
-  txt(44, 194, name, 29, paper, 3);
+  txt(44, 194, name, 26, paper, 3, false, 505);
   tiny(44, 240, "ENDING VALUE");
   txt(44, 296, money(b.final_value), 54, gold);
   [
@@ -249,9 +249,9 @@ function printLab(runs, demo, focus) {
     645,
     "After " +
       money(b.transaction_cost) +
-      " in purchase fees, the portfolio finished " +
+      " in trading fees, the portfolio finished " +
       gapText(gap) +
-      " an equal split across the same stocks. Its largest decline from a previous peak was " +
+      " an equal split held from entry. Its largest decline from a previous peak was " +
       pct(Math.abs(b.max_drawdown)) +
       ".",
     paper,
@@ -317,7 +317,7 @@ function printLab(runs, demo, focus) {
   });
   para(
     751,
-    "Weights apply to invested capital. Stock gains exclude entry fees." +
+    "Weights apply to invested capital. Gains track price changes while held, before fees. Only initial positions appear here." +
       (demo
         ? " Example sector names follow the map. The model used simulated groups."
         : ""),
@@ -357,7 +357,7 @@ function printLab(runs, demo, focus) {
   );
   para(
     710,
-    "Equal weight uses the same holdings. VFV and XIC represent US and Canadian equities through Canadian-listed funds. Each fund incurs one initial purchase fee. Volatility is annualized.",
+    "Equal weight holds the initial stocks. VFV and XIC represent US and Canadian equities through Canadian-listed funds. Each fund incurs one initial purchase fee. Volatility is annualized.",
     muted,
   );
   page(
@@ -430,7 +430,7 @@ function printLab(runs, demo, focus) {
       ["Annual volatility", (q) => pct(q.annual_volatility)],
       ["Maximum drawdown", (q) => pct(q.max_drawdown)],
       ["Sharpe ratio", (q) => num(q.sharpe_ratio)],
-      ["Entry fees", (q) => money(q.transaction_cost)],
+      ["Trading fees", (q) => money(q.transaction_cost)],
       ["Positions", (q) => q.holdings],
     ].forEach(([a, fn], i) => row(474 + 25 * i, [a, ...bs.map(fn)]));
     para(
@@ -441,7 +441,7 @@ function printLab(runs, demo, focus) {
   } else {
     page(
       "Efficient frontier",
-      "Training estimates for the selected holdings   /   " +
+      "Training estimates for the initial holdings   /   " +
         p.train_start +
         " to " +
         p.train_end +
@@ -577,7 +577,7 @@ function printLab(runs, demo, focus) {
     "Points are percentages of starting capital. Totals use unrounded amounts. " +
       (pair
         ? "A stock absent from a strategy contributes zero to that side."
-        : "Each contribution is the change in the invested amount before fees."),
+        : "Each contribution is the gain while held, before trading fees."),
     muted,
     11,
   );
@@ -598,7 +598,7 @@ function printLab(runs, demo, focus) {
       pct(p.max_weight) +
       " per position and a " +
       pct(p.max_sector_weight) +
-      " sector cap. Each initial purchase cost " +
+      " sector cap. Each buy or sell cost " +
       money(p.fee_per_trade) +
       ".",
     ink,
@@ -606,7 +606,7 @@ function printLab(runs, demo, focus) {
   );
   para(
     618,
-    "The model scores stocks before optimizing weights. This can miss a global optimum. The test allows fractional holdings with no rebalancing, exit fees, slippage or taxes. " +
+    "The model scores stocks before optimizing weights. This can miss a global optimum. The test allows fractional holdings with no final liquidation fees, slippage or taxes. " +
       (demo
         ? "All prices and optimization groups in this example are simulated."
         : "Adjusted prices from Yahoo Finance are expressed in CAD. Current classifications and a preset universe can bias historical results."),
@@ -621,7 +621,7 @@ function printLab(runs, demo, focus) {
   );
   {
     const prefs = inputsFor(b),
-      base = p.investment - b.transaction_cost;
+      base = p.investment - (b.entry_fee ?? b.transaction_cost);
     const mc = prefs.mc || {
       seed: 23719,
       years: 5,
@@ -765,7 +765,7 @@ function printLab(runs, demo, focus) {
         11,
       );
     }
-    const positions = Object.entries(b.attribution).map(([ticker, x]) => ({
+    const positions = Object.entries(b.attribution).filter(([,x])=>x.initial>0).map(([ticker, x]) => ({
       ticker,
       initial: x.initial,
       group: sector(ticker),
@@ -873,7 +873,7 @@ function printLab(runs, demo, focus) {
       para(
         682,
         "The starting balance excludes " +
-          money(b.transaction_cost) +
+          money(b.entry_fee ?? b.transaction_cost) +
           " in entry fees. Cash stays unchanged. Recovery measures the gain needed to return to " +
           money(base) +
           " after the shock.",

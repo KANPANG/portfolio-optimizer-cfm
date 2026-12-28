@@ -80,6 +80,10 @@ try:
         q.wait_for_selector('#planList:text("No portfolios")')
         q.close()
         p.click("#planClose")
+        assert p.locator("#views button").count() == 8
+        p.click('.subviews button:text("Rebalancing comparison")')
+        assert "simulated results only" in p.inner_text("#walk")
+        assert not p.locator("#wfRun").count()
         p.click('#views button:text("Simulation")')
         p.select_option("#mcYears", "3")
         p.fill("#mcGoal", "16999")

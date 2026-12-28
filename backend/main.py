@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException
 import re
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 
+from walk_forward import compare_schedules, engine
 from backtesting import run_backtest
 from benchmark import compare_benchmarks
 from efficient_frontier import calculate_efficient_frontier
@@ -76,6 +77,7 @@ class PortfolioRequest(Window):
 
 
 class Analysis(Symbols):
+    frequency: Literal["Hold", "Monthly", "Quarterly", "Semiannual"] = "Hold"
     train_start: date = date(2023, 10, 1)
     train_end: date = date(2025, 10, 1)
     test_start: date = date(2025, 10, 1)
@@ -192,8 +194,8 @@ def optimize(request: PortfolioRequest):
 
 
 def analyze_run(q, part):
-    args = q.model_dump(mode="json", exclude={"num_points", "confidence"})
-    r = run_backtest(**args, training_only=(part == "frontier"))
+    args = q.model_dump(mode="json", exclude={"num_points", "confidence", "frequency"})
+    r = run_backtest(**args, training_only=True) if part == "frontier" else engine(q)
     answer = {
         "currency": "CAD",
         "parameters": q.model_dump(mode="json"),
@@ -255,3 +257,8 @@ def register(part):
 
 for route in ("backtest", "benchmark", "risk", "frontier", "analyze"):
     register(route)
+
+
+@app.post("/walk-forward")
+def walk_forward(request: Analysis):
+    return respond(compare_schedules, request)

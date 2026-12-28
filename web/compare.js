@@ -142,8 +142,8 @@ function showComparison() {
     ["Annual volatility", "annual_volatility", pct],
     ["Max drawdown", "max_drawdown", pct],
     ["Sharpe ratio", "sharpe_ratio", num],
-    ["Purchase fees", "transaction_cost", money],
-    ["Holdings", "holdings", (num) => num],
+    ["Trading fees", "transaction_cost", money],
+    ["Initial holdings", "holdings", (num) => num],
   ];
   const windowDates = bs.map(
     (b) => b.portfolio_values[0].date + " – " + b.portfolio_values.at(-1).date,
@@ -156,7 +156,7 @@ function showComparison() {
     money(bs[0].initial_investment) +
     " each · " +
     runs[0].parameters.tickers.length +
-    " candidate stocks · " +
+    " candidate stocks · " + esc(scheduleName(runs[0].parameters)) + " · " +
     (aligned
       ? esc(windowDates[0])
       : "Trading dates differ. Check each period below.") +
@@ -173,7 +173,7 @@ function showComparison() {
     ) +
     "</div>" +
     compareNotes(runs, names, aligned) +
-    '<p class="hint">All three use the same settings and fee per purchase. Each can select different stocks. The chart shows shared trading days. The table uses each full test period. Past results do not predict future returns.</p><h3>Inspect a strategy</h3><div id="inspectRuns">' +
+    '<p class="hint">All three use the same settings and fee per order. Each can select different stocks. The chart shows shared trading days. The table uses each full test period. Past results do not predict future returns.</p><h3>Inspect a strategy</h3><div id="inspectRuns">' +
     names
       .map(
         (name, i) =>

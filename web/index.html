@@ -40,7 +40,8 @@
 <div class="grid"><form id="params"><div class="row"><small>Your settings</small><button type="reset">Reset</button></div>
 <label>Virtual starting amount · CAD<input type="number" required min=".01" step=".01" name="investment" value="10000"></label>
 <label>Strategy<select name="strategy"><option value="max_sharpe">Maximum Sharpe</option><option value="min_volatility">Minimum volatility</option><option value="max_return">Maximum return</option></select></label>
-<p class="hint" id="description"></p><textarea hidden style="display:none" name="tickers">AAPL, MSFT, NVDA, AMD, AVGO, SHOP.TO, RY.TO, TD.TO, BMO.TO, BNS.TO, JPM, GS, GOOGL, META, NFLX, AMZN, WMT, COST, MCD, KO, ENB.TO, CNQ.TO, SU.TO, XOM, JNJ, PFE, UNH, CAT, UPS, CNR.TO</textarea><button type="button" id="pick" onclick="openStocks()">Choose stocks <span id="selectedN"></span></button><p id="stockPreview"></p>
+<p class="hint" id="description"></p><label>Rebalancing frequency<select name="frequency"><option value="Hold">Buy &amp; Hold</option><option>Monthly</option><option>Quarterly</option><option value="Semiannual">Semi-annually</option></select></label>
+<textarea hidden style="display:none" name="tickers">AAPL, MSFT, NVDA, AMD, AVGO, SHOP.TO, RY.TO, TD.TO, BMO.TO, BNS.TO, JPM, GS, GOOGL, META, NFLX, AMZN, WMT, COST, MCD, KO, ENB.TO, CNQ.TO, SU.TO, XOM, JNJ, PFE, UNH, CAT, UPS, CNR.TO</textarea><button type="button" id="pick" onclick="openStocks()">Choose stocks <span id="selectedN"></span></button><p id="stockPreview"></p>
 <details><summary>Training &amp; backtest dates</summary><div id="dates"></div><small>End dates excluded.</small></details>
 <details><summary>Holdings, sectors &amp; fees</summary><div id="limits" class="pair"></div></details>
 <button class="go" id="run">Run analysis →</button><button id="compare" type="button" onclick="compareAll()">Compare all strategies →</button>
@@ -52,6 +53,7 @@
 <script src="/static/dashboard.js"></script>
 <script src="/static/simulation.js"></script>
 <script src="/static/stress.js"></script>
+<script src="/static/walk.js"></script>
 <script src="/static/analysis.js"></script>
 <script src="/static/stocks.js"></script>
 <script src="/static/compare.js"></script>

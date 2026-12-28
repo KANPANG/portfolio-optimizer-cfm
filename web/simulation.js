@@ -35,7 +35,7 @@ function* monthlyPaths(ratios, start, N, months, seed) {
 function simulationView(b, p, dest) {
   const series = b.portfolio_values,
     capital = p.investment,
-    start = capital - b.transaction_cost,
+    start = capital - (b.entry_fee ?? b.transaction_cost),
     N = 10000;
   if (
     series.length < 2 ||
@@ -50,12 +50,12 @@ function simulationView(b, p, dest) {
   const demo = source.includes("SIMULATED");
   dest.innerHTML = `<section id="mc"><h3>Monte Carlo simulation</h3>
  <p>What could ${money(capital)} become if daily returns from this test repeated in a different order, with some days drawn more than once?</p>
- <small>${demo ? "Simulated example prices" : "Backtest returns"} · ${ratios.length} daily returns · ${esc(series[0].date)} – ${esc(series.at(-1).date)} · ${esc(labels[p.strategy])}</small>
+ <small>${demo ? "Simulated example prices" : "Backtest returns"} · ${ratios.length} daily returns · ${esc(series[0].date)} – ${esc(series.at(-1).date)} · ${esc(labels[p.strategy])} · ${esc(scheduleName(p))}</small>
  <div class="mcControls"><label>Time horizon<select id="mcYears">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((y) => '<option value="' + y + '" ' + (y === 5 ? "selected" : "") + ">" + y + " year" + (y === 1 ? "" : "s") + "</option>").join("")}</select></label>
  <label>Target · CAD<input id="mcGoal" type="number" required min="0.01" step="0.01" value="${(capital * 1.5).toFixed(2)}"></label>
  <button id="mcNew" type="button">Resample ↻</button></div>
  <div id="mcOut" aria-live="polite"></div>
- <details><summary>How does this work?</summary><p>Each of 10,000 paths starts with ${money(start)} after ${money(b.transaction_cost)} in purchase fees. Each trading day draws one portfolio return at random, with replacement. Returns compound for 21 trading days per month, 252 per year. Changing the target or horizon keeps the same draws for shared months. Resample draws a new set.</p>
+ <details><summary>How does this work?</summary><p>Each of 10,000 paths starts with ${money(start)} after ${money((b.entry_fee ?? b.transaction_cost))} in entry fees. Daily returns already include any subsequent trading fees. Each trading day draws one portfolio return at random, with replacement. Returns compound for 21 trading days per month, 252 per year. Changing the target or horizon keeps the same draws for shared months. Resample draws a new set.</p>
  <p>Loss means ending below ${money(capital)}. Success means finishing at or above your target. The bands show percentiles at each month, not individual paths. This assumes independent days and repeats the return distribution of one test period. It can miss prolonged downturns and unseen events. No additional deposits, fees, tax or inflation adjustments. These scenarios are not forecasts.</p></details></section>`;
   const years = $("mcYears"),
     goal = $("mcGoal"),
